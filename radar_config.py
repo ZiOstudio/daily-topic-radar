@@ -26,7 +26,7 @@ DEFAULTS = {
     "x_count": 10,
     "x_window_days": 7,
     "x_max_items": 15,
-    "x_fx_max": 16,
+    "x_fx_max": 12,
 }
 
 

@@ -105,13 +105,14 @@ def xkit_search(query, timeout=120):
     return data.get("posts") or [], data.get("via") or ""
 
 
-def fx_status(tweet_id, timeout=15):
-    """FxEmbed 单帖：返回 status 字典；失败抛异常。依次试：环境代理 → 直连 → 配置代理。"""
+def fx_status(tweet_id, timeout=10):
+    """FxEmbed 单帖：返回 status 字典；失败抛异常。配了代理先走代理、再直连；没配代理就直连。"""
     req = urllib.request.Request(FX_STATUS + str(tweet_id), headers={"User-Agent": UA})
-    openers = [urllib.request.build_opener(), urllib.request.build_opener(urllib.request.ProxyHandler({}))]
     proxy = (CFG.get("proxy") or "").strip()
+    openers = []
     if proxy:
         openers.append(urllib.request.build_opener(urllib.request.ProxyHandler({"http": proxy, "https": proxy})))
+    openers.append(urllib.request.build_opener(urllib.request.ProxyHandler({})))
     last = None
     for op in openers:
         try:

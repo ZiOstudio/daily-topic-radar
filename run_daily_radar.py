@@ -116,8 +116,10 @@ def main():
     if need_x:
         started_x = dt.datetime.now()
         try:
+            env_x = os.environ.copy()
+            env_x.update(env_extra)
             p = subprocess.run([sys.executable, "-X", "utf8", str(Path(__file__).resolve().parent / "fetch_x.py"), "--day", day],
-                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=480)
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=480, env=env_x)
             (snap / "x-fetch.log").write_text((p.stdout or "") + "\n" + (p.stderr or ""), encoding="utf-8")
             print(f"[fetch_x] rc={p.returncode} secs={int((dt.datetime.now()-started_x).total_seconds())}")
         except Exception as e:
