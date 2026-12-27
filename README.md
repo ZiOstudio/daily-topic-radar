@@ -1,29 +1,30 @@
 # 每日选题雷达（daily-topic-radar）
 
-把 10 个中文热榜、B站热门、AI 垂类源、抖音和 X/推特热帖每天自动抓一遍，在本机生成一页按热度排好的完整选题清单。
+把 10 个中文热榜、B站热门、AI 垂类源和 X/推特热帖每天自动抓一遍，在本机生成一页按热度排好的完整选题清单。
 
 **免费、不需要任何 API Key、数据只存在自己电脑；不替你挑题，只把清单、热度和原链接列出来，你自己选。**
 
 ![每日选题雷达页面截图](assets/screenshot-daily.png)
 
-<p align="center"><img src="assets/icon-256.png" width="96" alt="小鲸鱼图标"></p>
+<p align="center"><img src="assets/icon-256.png" width="96" alt="像素小鲸鱼图标"></p>
 
 ## 它有什么
 
-- **一份完整清单**：AI/科技/内容热题按跨平台热度自动合并排序；知乎 Top10、B站热门视频（热门榜 Top50 里筛 AI/科技相关）、B站 AI 热搜词、抖音 AI 话题、X/推特热帖分板块列出来，不截断、不替你砍成一条。今日头条已按要求去掉。
+- **一份完整清单**：AI/科技/内容热题按跨平台热度自动合并排序；知乎 Top10、B站热门视频（热门榜 Top50 里筛 AI/科技相关）、B站 AI 热搜词、X/推特热帖分板块列出来，不截断、不替你砍成一条。
 - **本地网页**：搜索框、板块筛选、近 7 天热门聚合（上榜天数 + 累计热度）与 Top8 条形图；周一、周日默认打开周榜；每 30 秒检查更新，每天 08:30 后自动刷新。
-- **数据源自检**：7 项检查（TrendRadar / intel-radar / B站热门榜 / 抖音热榜 / muse-xkit / FxEmbed / 本地页面服务）。哪项 API 失效，页面顶部橙色条直接点名，每天早报也会提醒。
+- **数据源自检**：6 项检查（TrendRadar / intel-radar / B站热门榜 / muse-xkit / FxEmbed / 本地页面服务）。哪项 API 失效，页面顶部橙色条直接点名，每天早报也会提醒。
 - **复制方便**：每条有“复制”按钮（标题 + 原链接）；“复制当天清单”一键把整天清单复制成 Markdown，方便丢给 AI 或存档。
-- **零手工**：一条命令跑完采集 → 整理清单 → 自检 → 渲染页面；Windows 安装器自动建每日计划任务和桌面小鲸鱼图标。
+- **零手工**：一条命令跑完采集 → 整理清单 → 自检 → 渲染页面；Windows 安装器自动建每日计划任务和桌面像素小鲸鱼图标。
+
+> 不做：今日头条（按要求去掉）、抖音（免登录只有 50 条总热榜、几乎筛不出 AI 话题，且搜索/热点宝需登录，未接入）。
 
 ## 数据从哪来
 
 | 来源 | 是什么 | 许可证 | 说明 |
 |---|---|---|---|
 | [sansan0/TrendRadar](https://github.com/sansan0/TrendRadar) | 百度热搜、华尔街见闻、澎湃新闻、B站热搜、财联社热门、凤凰网、贴吧、微博、抖音、知乎共 10 个热榜（已去掉今日头条） | GPL-3.0 | 主力；安装时从上游下载，不打包进本仓库 |
-| [哔哩哔哩热门榜](https://www.bilibili.com/popular) | B站热门榜 Top 50 里筛 AI / 科技相关视频，带 UP主、播放、点赞 | 公开接口（免登录） | 只列 AI/科技相关，避免掺入娱乐八卦 |
-| [抖音热榜](https://www.douyin.com/hot) | 抖音热榜 Top 50 里筛 AI / 科技相关话题 | 公开接口（免登录） | 抖音搜索与热点宝需登录，未使用；热榜今天没有 AI 话题时会显示占位提示，第二天自动重试 |
-| [garycaogan/gary-intel-radar](https://github.com/garycaogan/gary-intel-radar) | AI / AI 视频垂类源（B站搜索与热门、GitHub、Hugging Face、HN、量子位、Product Hunt），免费源模式 | MIT | 只用免费源、不配任何 Key、不调用模型 |
+| [garycaogan/gary-intel-radar](https://github.com/garycaogan/gary-intel-radar) | AI / AI 视频垂类源（B站搜索与热门、GitHub、Hugging Face、HN、量子位、Product Hunt）与 B站 AI 热搜词，免费源模式 | MIT | 只用免费源、不配任何 Key、不调用模型 |
+| [哔哩哔哩热门榜](https://www.bilibili.com/popular) | B站热门榜 Top 50 里筛 AI / 科技相关视频，带 UP主、播放、点赞、原视频链接 | 公开接口（免登录） | 只列 AI/科技相关，避免掺入娱乐八卦 |
 | [Jonnyhlkw/muse-xkit](https://github.com/Jonnyhlkw/muse-xkit) + [FxEmbed](https://docs.fxembed.com/api/introduction) | X/推特：muse-xkit 搜索找帖，FxEmbed 公开接口核对点赞/转发/浏览 | MIT / 公开 API | 不需要 API Key、不登录 X；只留近 7 天，按“点赞 + 3×转发”排序 |
 | 本仓库（我们写的整理层） | 跨平台合并去重、热度排序、近 7 天聚合、网页、源自检、安装器 | MIT | 见本文件与 [THIRD_PARTY.md](THIRD_PARTY.md) |
 
@@ -34,11 +35,18 @@
 ### 方式 A：把这段话发给你的 Agent（推荐）
 
 ```text
-请帮我把这个仓库安装到我的电脑：https://github.com/ZiOstudio/daily-topic-radar
-先读仓库里的 README.md 和 AGENTS.md，按里面的步骤安装（在仓库目录运行 python install.py 或 install-windows.cmd），装完打开选题雷达页面，并告诉我怎么每天自动更新。不要动我电脑里已有的其他文件。
+请帮我把这个开源项目安装到我的电脑：https://github.com/ZiOstudio/daily-topic-radar
+做法：先 git clone（或下载 ZIP 解压）这个仓库到本地，阅读仓库里的 README.md 和 AGENTS.md；
+确认本机 Python 3.12+ 后，在仓库目录运行 python install.py（Windows 可双击 install-windows.cmd）；
+装完运行 python source_health.py 确认所有检查项都 OK，打开 http://127.0.0.1:8765/ 给我看，
+并告诉我以后每天怎么自动更新、怎么手动补跑。不要动我电脑里已有的其他文件。
 ```
 
-仓库里的 [AGENTS.md](AGENTS.md) 就是写给 Agent 看的安装与验收说明。
+**为什么把链接丢给 Agent 就够了？**
+
+- 仓库里带 `AGENTS.md` —— 专门写给 Agent 的安装与验收步骤（检查 Python → 运行安装器 → 跑自检 → 汇报什么）。
+- `install.py` 会自己完成全部脏活：下载三个上游、建 TrendRadar 虚拟环境并装依赖、写配置、把 TrendRadar 调成“只抓本地、不推送、不调模型”、生成启动脚本、建桌面图标、建每天 08:30 的计划任务（Windows 计划任务 `DailyTopicRadar`）、首次采集并渲染网页、自动打开页面。
+- 唯一的两个前提：电脑上有 **Python 3.12+**、能访问 GitHub 和 PyPI。网络需要代理时让 Agent 加 `--proxy http://127.0.0.1:7897`。如果 Agent 访问不了 GitHub，让它下载仓库 ZIP 解压后照样能装。
 
 ### 方式 B：自己动手（Windows 10/11）
 
@@ -51,13 +59,13 @@
    python install.py
    ```
 
-3. 等它跑完（首次 5～10 分钟：下载三个上游、装 TrendRadar 依赖、首次采集约 3～8 分钟），桌面会出现 **每日选题雷达** 小鲸鱼图标，双击弹出网页：`http://127.0.0.1:8765/`
+3. 等它跑完（首次 5～10 分钟：下载三个上游、装 TrendRadar 依赖、首次采集约 3～8 分钟），桌面会出现 **每日选题雷达** 像素小鲸鱼图标，双击弹出网页：`http://127.0.0.1:8765/`
 
 可选参数：
 
 | 参数 | 作用 |
 |---|---|
-| `--proxy http://127.0.0.1:7897` | 下载与抓取走代理（部分网络下 X 源需要） |
+| `--proxy http://127.0.0.1:7897` | 下载与抓取走代理（部分网络下 X 源 / B站需要） |
 | `--data-dir D:\radar\data` | 数据/页面/日志目录（默认 `~/daily-topic-radar/data`） |
 | `--tools-dir D:\radar\tools` | 三个上游工具目录（默认 `~/daily-topic-radar/tools`） |
 | `--port 8765` | 网页端口（默认 8765，被占用会自动换下一个） |
@@ -71,13 +79,13 @@
 
 ## 装完之后每天怎么用
 
-- **看清单**：双击桌面「每日选题雷达」→ 浏览器打开 `http://127.0.0.1:8765/`。
-  - “今天 / 某日选题”看当天完整清单，旧日期可切换；“近 7 天热门”看过去一周累计热度，可按“全部 / AI科技 / 知乎 / B站热门 / AI视频 / 抖音AI / X推特”筛。
+- **看清单**：双击桌面“每日选题雷达”→ 浏览器打开 `http://127.0.0.1:8765/`。
+  - “今天 / 某日选题”看当天完整清单，旧日期可切换；“近 7 天热门”看过去一周累计热度，可按“全部 / AI科技 / 知乎 / B站热门 / AI视频 / X推特”筛。
   - 也可以直接用链接参数：`http://127.0.0.1:8765/#daily`、`http://127.0.0.1:8765/#weekly`。
 - **每天自动更新**：Windows 安装器会建计划任务 `DailyTopicRadar`，每天 08:30 调 `run-daily.cmd`（采集 → 整理 → 自检 → 渲染），跑完页面自动刷新。删除：`schtasks /Delete /TN DailyTopicRadar /F`。
   - 想在聊天里每天收到早报？这一步交给你的 Agent 做即可：让它每天读 `data/topics-YYYY-MM-DD.json` 的 `sections` 并在对话里列出前 10 条。
 - **手动补跑**：`"<数据目录>\run-daily.cmd"`；只看不采：`python run_pipeline.py --skip-collect`。
-- **源自检**：页面顶部“数据源自检”绿色=全部正常，橙色=哪项挂了并点名；点一下可展开 5 项明细（也可看 `data/health-latest.json`）。
+- **源自检**：页面顶部“数据源自检”绿色=全部正常，橙色=哪项挂了并点名；点一下可展开 6 项明细（也可看 `data/health-latest.json`）。
 
 ## 配置（config.json）
 
@@ -102,28 +110,42 @@ daily-topic-radar/
 │  ├─ tools/                          TrendRadar / intel-radar / muse-xkit（安装时下载）
 │  └─ data/                           topics-日.json、weekly-日.json、index.html、health-latest.json、原始快照/、logs/
 ├─ radar_config.py                    统一配置层
-├─ run_daily_radar.py                 采集：TrendRadar + intel-radar + X
+├─ run_daily_radar.py                 采集：TrendRadar + intel-radar + X + B站
 ├─ fetch_x.py                         X/推特：muse-xkit 搜帖 + FxEmbed 核对
+├─ fetch_channels.py                  B站热门榜：Top 50 热门视频（整理时筛 AI/科技相关）
 ├─ build_daily_topics.py              生成当天清单（合并去重 + 热度排序）
-├─ source_health.py                   数据源自检（5 项）
+├─ source_health.py                   数据源自检（6 项）
 ├─ render_dashboard.py                渲染 index.html / 日 md / 周榜 JSON
 ├─ dashboard_template.html            页面模板
 ├─ radar_server.py                    本地只读网页服务 + /api/version + /api/health
-├─ configure_trendradar.py            把 TrendRadar 调成“只抓本地文件、不推送不调模型”
+├─ configure_trendradar.py            把 TrendRadar 调成“只抓本地文件、不推送不调模型”，并去掉今日头条
 ├─ run_pipeline.py                    一条命令跑完整流程 + 写日志
-└─ assets/                            小鲸鱼图标与截图
+└─ assets/                            像素小鲸鱼图标与截图
 ```
 
 ## 常见问题
 
-- **要填 API Key 吗？** 不用。TrendRadar、intel-radar 免费源、muse-xkit、FxEmbed 全部免 Key；免费模式没有 AI 点评。
+- **要填 API Key 吗？** 不用。TrendRadar、intel-radar 免费源、B站热门榜公开接口、muse-xkit、FxEmbed 全部免 Key；免费模式没有 AI 点评。
 - **为什么 X 板块今天没有帖子？** X 源靠 muse-xkit 的搜索腿，偶尔会搜不到；页面自检条会标橙点名，第二天会自动重试。网络受限时安装加 `--proxy`，或在 config.json 里填 `proxy`。
+- **为什么没有今日头条和抖音？** 今日头条按要求去掉了（不抓也不列）；抖音免登录只开放 50 条总热榜、基本筛不出 AI 话题，搜索接口要登录，所以没有接入。
+- **B站板块怎么筛的？** 抓 B站热门榜 Top 50，标题或简介命中 AI/科技关键词的才留在板块里（今天命中 6 条）；B站 AI 热搜词单独一块。
 - **TrendRadar 下载慢/失败？** 安装器会依次尝试配置的代理、系统代理、直连；公司网络请加 `--proxy`。
-- **和“AI 日报”有什么区别？** 它不写稿、不点评、不替你选题，只把当天的热度和原链接整理成一页清单。
 - **数据会上传吗？** 不会。页面服务只监听 `127.0.0.1`，只读本地文件；没有任何推送 webhook。
 
-## 许可证与致谢
+## 致谢 / Acknowledgements
 
-- 本仓库自己的脚本、页面模板、图标：MIT（见 [LICENSE](LICENSE)）。
-- TrendRadar（GPL-3.0）、intel-radar（MIT）、muse-xkit（MIT）**不在本仓库内**，由 `install.py` 安装时从各自仓库下载，各自遵循其许可证；详见 [THIRD_PARTY.md](THIRD_PARTY.md)。
-- 感谢三个上游作者：sansan0、garycaogan、Jonnyhlkw。
+这个项目是站在一堆开源项目和公开接口的肩膀上的，真诚感谢：
+
+- **[sansan0/TrendRadar](https://github.com/sansan0/TrendRadar)** —— 10 个中文平台热榜的采集全部靠它，没有 TrendRadar 就没有这个雷达。GPL-3.0。
+- **[garycaogan/gary-intel-radar](https://github.com/garycaogan/gary-intel-radar)** —— 提供 AI / AI 视频垂类源与 B站 AI 热搜词。MIT。
+- **[Jonnyhlkw/muse-xkit](https://github.com/Jonnyhlkw/muse-xkit)** —— 免 Key 的 X 搜索与找帖工具，X 板块靠它找帖子。MIT。
+- **[FxEmbed / FxTwitter](https://docs.fxembed.com/api/introduction)** —— 免登录、免 Key 的公开 JSON 接口，用来核对 X 单帖的点赞、转发、浏览与作者。
+- **[ourongxing/newsnow](https://github.com/ourongxing/newsnow)** —— TrendRadar 的热榜数据来自 NewsNow 的公开聚合接口，一并感谢这个上游。
+- **[哔哩哔哩](https://www.bilibili.com/popular)** —— 公开的热门榜接口，让我们能拿到 B站 热门视频的 UP主、播放与点赞。
+- **[PyYAML](https://pyyaml.org/)** —— 我们这层的唯一第三方 Python 依赖；以及所有上游项目依赖的 [Python](https://www.python.org/) 生态。
+
+以上项目各自保留自己的许可证和版权；本仓库只包含我们写的整理层，详见 [THIRD_PARTY.md](THIRD_PARTY.md)。
+
+## 许可证
+
+本仓库自己的脚本、页面模板、图标：MIT（见 [LICENSE](LICENSE)）。

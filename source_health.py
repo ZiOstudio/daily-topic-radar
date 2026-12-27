@@ -108,7 +108,7 @@ def check_page():
 def _channels(day, snap):
     p = snap / "channels-raw.json"
     if not p.exists():
-        return None, "今天的 channels-raw.json 不存在（B站/抖音采集没跑）"
+        return None, "今天的 channels-raw.json 不存在（B站采集没跑）"
     try:
         return json.loads(p.read_text(encoding="utf-8")), ""
     except Exception as e:
@@ -123,16 +123,6 @@ def check_bilibili(day, snap):
     if b.get("ok"):
         return True, f"B站热门榜 {len(b.get('items') or [])} 条（AI/科技相关在清单里筛）"
     return False, b.get("error") or "B站热门榜没抓到"
-
-
-def check_douyin(day, snap):
-    d, err = _channels(day, snap)
-    if d is None:
-        return False, err
-    c = d.get("douyin") or {}
-    if c.get("ok"):
-        return True, f"抖音热榜 {len(c.get('words') or [])} 条（AI/科技相关在清单里筛；0 命中不算接口故障）"
-    return False, c.get("error") or "抖音热榜没抓到"
 
 
 def main():
@@ -153,7 +143,6 @@ def main():
     add("trendradar", "TrendRadar（10 平台热榜，已去今日头条）", lambda: check_trendradar(day, snap))
     add("intel", "intel-radar（AI 垂类源）", lambda: check_intel(day, snap))
     add("bilibili", "B站热门榜（bilibili.com）", lambda: check_bilibili(day, snap))
-    add("douyin", "抖音热榜（douyin.com）", lambda: check_douyin(day, snap))
     add("muse-xkit", "muse-xkit（X 搜帖）", lambda: check_x(day, snap))
     add("fxembed", "FxEmbed（X 单帖接口）", check_fxembed)
     add("page", "本地页面服务", check_page)

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """[INPUT] 配置（radar_config.py）+ 原始快照/<日期>/ 的 trendradar-*.txt、intel-radar.json、x-raw.json、channels-raw.json
-[OUTPUT] 数据目录 topics-<日期>.json —— 每日选题清单（AI/科技热题 + 知乎 Top10 + B站热门AI视频 + B站 AI热词 + 抖音AI话题 + X/推特热帖；已去掉今日头条）
+[OUTPUT] 数据目录 topics-<日期>.json —— 每日选题清单（AI/科技热题 + 知乎 Top10 + B站热门AI视频 + B站 AI热词 + X/推特热帖；已去掉今日头条与抖音）
 [POS] 每日选题自动整理器：代替人工从原始热榜里一条条抄；主 Bot 可直接用它，再视情况补切口
 [PROTOCOL] 变更时更新本头部，然后检查 AGENTS.md；只读原始快照，不改原始数据
 """
@@ -26,7 +26,7 @@ AI_RE = re.compile(
     r"AI|人工智能|大模型|模型|Agent|智能体|DeepSeek|Claude|OpenAI|Anthropic|GPT|Sora|Seedance|可灵|即梦|"
     r"算力|芯片|Token|token|机器人|短剧|视频生成|生成式|Grok|Gemini|维普|勒索病毒|生成率", re.I)
 
-CAT = {"ai": "AI/科技", "zhihu": "知乎", "bilibili": "B站热门", "ai_video": "AI视频", "douyin": "抖音AI", "x": "X/推特"}
+CAT = {"ai": "AI/科技", "zhihu": "知乎", "bilibili": "B站热门", "ai_video": "AI视频", "x": "X/推特"}
 
 
 def fmt_count(n):
@@ -347,38 +347,6 @@ def main():
                        "heat": f"B站热门榜 {bili_total} 条 · 0 命中" if bili_ch.get("ok") else "B站热门榜今天没抓到", "angle": "", "tag": "AI/科技", "placeholder": True}],
         }
 
-    # 5) 抖音 AI 热门话题（抖音热榜 Top 50 里筛 AI / 科技相关）
-    dy_ch = ch_raw.get("douyin") or {}
-    dy_words = dy_ch.get("words") or []
-    dy_items = []
-    for w in dy_words:
-        if not AI_RE.search(w.get("word") or ""):
-            continue
-        hv = int(w.get("hot_value") or 0)
-        dy_items.append({
-            "title": w.get("word", ""), "link": w.get("url", ""),
-            "heat": f"抖音热榜 #{w['rank']}" + (f" · 热度 {hv:,}" if hv > 0 else ""),
-            "angle": "", "tag": "抖音AI",
-        })
-    dy_match_count = len(dy_items)
-    douyin_section = None
-    if dy_ch.get("ok"):
-        if not dy_items:
-            dy_items = [{"title": "今天抖音热榜 50 条里没有 AI / 科技相关话题（每天自动重试）", "link": "https://www.douyin.com/hot",
-                         "heat": f"抖音热榜 {len(dy_words)} 条 · 0 命中", "angle": "", "tag": "抖音AI", "placeholder": True}]
-        douyin_section = {
-            "id": "douyin",
-            "title": "抖音 AI 热门话题（抖音热榜 Top 50 里筛 AI / 科技相关）",
-            "note": f"抖音免登录只公开热榜 50 条，今天 {len(dy_words)} 条里命中 {dy_match_count} 条 AI/科技相关；没有就空着、第二天自动重试（抖音搜索和热点宝需要登录，未使用）。",
-            "items": dy_items,
-        }
-    elif dy_ch.get("error"):
-        douyin_section = {
-            "id": "douyin",
-            "title": "抖音 AI 热门话题（抖音热榜 Top 50 里筛 AI / 科技相关）",
-            "note": "抖音热榜今天没抓到（详见页面顶部数据源自检）；每天自动重试。",
-            "items": [{"title": "抖音热榜今天没抓到（已计入源自检）", "link": "https://www.douyin.com/hot", "heat": "", "angle": "", "tag": "抖音AI", "placeholder": True}],
-        }
     # X / 推特热帖（muse-xkit 搜索 + FxEmbed 核对；没有就不加板块，自检页会标红）
     x_items = []
     for it in (x_raw.get("items") or []):
@@ -407,16 +375,12 @@ def main():
     if bili_hot_section:
         sections.append(bili_hot_section)
     sections.append(bili)
-    if douyin_section:
-        sections.append(douyin_section)
     if x_section:
         sections.append(x_section)
     parts = [f"TrendRadar 10 平台（已去掉今日头条）{total_hits} 条榜单标题",
              f"intel-radar 免费源 {intel.get('stats', {}).get('items', 0)} 条"]
     if bili_ch.get("ok"):
         parts.append(f"B站热门榜 {bili_total} 条里筛出 {bili_match_count} 条 AI/科技")
-    if dy_ch.get("ok"):
-        parts.append(f"抖音热榜 {len(dy_words)} 条里筛出 {dy_match_count} 条 AI/科技")
     if x_items:
         parts.append(f"X/推特 {len(x_items)} 条热帖")
     doc = {
@@ -429,13 +393,12 @@ def main():
             "intel_json": str(intel_path) if intel_path else "", "intel_items": intel.get("stats", {}).get("items", 0),
             "channels_json": str(ch_path) if ch_path.exists() else "",
             "bilibili_total": bili_total, "bilibili_matches": bili_match_count,
-            "douyin_total": len(dy_words), "douyin_matches": dy_match_count,
             "x_json": str(x_path) if x_path.exists() else "", "x_items": len(x_items),
         },
     }
     out = Path(args.out) if args.out else (BASE / f"topics-{day}.json")
     out.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
-    print("WROTE", out, "AI", len(ai_items), "zhihu", len(zhihu["items"]), "bilibili", bili_match_count, "bili_hotwords", len(bili["items"]), "douyin", dy_match_count, "x", len(x_items))
+    print("WROTE", out, "AI", len(ai_items), "zhihu", len(zhihu["items"]), "bilibili", bili_match_count, "bili_hotwords", len(bili["items"]), "x", len(x_items))
     for i, it in enumerate(ai_items[:10], 1):
         print(f"{i}. {it['title'][:60]} | {it['heat'][:90]}")
 
