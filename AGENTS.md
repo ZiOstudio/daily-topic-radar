@@ -20,6 +20,7 @@
 
    - Windows 也可以双击 `install-windows.cmd`。
    - 需要代理才能访问 GitHub 或 X 时加 `--proxy http://127.0.0.1:7897`（按用户本机实际代理填）。
+   - **如果 git clone 这一步直连 GitHub 失败**：改走代理克隆（`git -c http.proxy=http://127.0.0.1:7897 -c https.proxy=http://127.0.0.1:7897 clone https://github.com/ZiOstudio/daily-topic-radar.git`），或让用户下载仓库 ZIP 解压；之后 `install.py` 同样加 `--proxy`。
    - 只想先装不跑：加 `--no-run`。不想建桌面图标或计划任务：加 `--no-shortcut` / `--no-schedule`。
 3. 安装器会依次：下载 TrendRadar / intel-radar / muse-xkit → 给 TrendRadar 建 `.venv` 并装依赖（首次 1～3 分钟）→ 写 `config.json` → 把 TrendRadar 调成“只抓本地、不推送、不调模型” → 生成启动脚本 → 建桌面小鲸鱼快捷方式 → 建每天 08:30 计划任务 `DailyTopicRadar` → 首次采集并渲染页面 → 自动打开 `http://127.0.0.1:8765/`。
 4. 验证（必须真的跑一遍）：

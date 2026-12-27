@@ -36,8 +36,10 @@
 
 ```text
 请帮我把这个开源项目安装到我的电脑：https://github.com/ZiOstudio/daily-topic-radar
-做法：先 git clone（或下载 ZIP 解压）这个仓库到本地，阅读仓库里的 README.md 和 AGENTS.md；
-确认本机 Python 3.12+ 后，在仓库目录运行 python install.py（Windows 可双击 install-windows.cmd）；
+做法：先 git clone 这个仓库到本地（如果直连 GitHub 失败就加代理，例如
+git -c http.proxy=http://127.0.0.1:7897 -c https.proxy=http://127.0.0.1:7897 clone https://github.com/ZiOstudio/daily-topic-radar.git ；
+或者直接下载仓库 ZIP 解压），然后阅读仓库里的 README.md 和 AGENTS.md；
+确认本机 Python 3.12+ 后，在仓库目录运行 python install.py（网络需要代理就加 --proxy 你的代理；Windows 可双击 install-windows.cmd）；
 装完运行 python source_health.py 确认所有检查项都 OK，打开 http://127.0.0.1:8765/ 给我看，
 并告诉我以后每天怎么自动更新、怎么手动补跑。不要动我电脑里已有的其他文件。
 ```
