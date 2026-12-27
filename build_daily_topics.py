@@ -396,8 +396,8 @@ def main():
         q_section = {
             "id": "questions",
             "title": "小白都在问（百度 / B站 / 抖音 搜索下拉词聚合）",
-            "note": f"用 {q_raw.get('seeds', 30)} 个 AI 入门种子词（AI怎么用、AI做PPT、AI绘画、AI副业…）去问三个平台的搜索下拉框，"
-                    f"原始 {q_raw.get('total_suggestions', 0)} 条合并去重成 {q_raw.get('merged', 0)} 条，"
+            "note": f"用 {q_raw.get('seeds', 30)} 个种子词（{q_raw.get('seeds_base', 0)} 个固定场景词 + {q_raw.get('auto_seeds_used', 0)} 个自动新增；每天还会从高分下拉词里自动加最多 5 个新种子）"
+                    f"去问三个平台的搜索下拉框，原始 {q_raw.get('total_suggestions', 0)} 条合并去重成 {q_raw.get('merged', 0)} 条，"
                     f"按“出现平台数 + 跨种子词数 + 下拉排名”取前 {q_match_count} 条。下拉词=大家正在搜什么、问什么，只是需求线索不是事实；点标题看搜索结果。",
             "items": q_items,
         }

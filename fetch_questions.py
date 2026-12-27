@@ -21,10 +21,20 @@ from radar_config import CFG
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
       "Chrome/131.0 Safari/537.36")
 SEEDS = [
-    "AI怎么用", "AI是什么", "AI工具", "AI软件", "AI绘画", "AI视频", "AI写作", "AI做PPT", "AI办公", "AI表格",
-    "AI配音", "AI剪辑", "AI短剧", "AI数字人", "AI换脸", "AI写真", "AI修图", "AI编程",
-    "AI副业", "AI赚钱", "AI怎么做", "AI教程", "AI提示词", "AI入门",
-    "ChatGPT", "DeepSeek", "豆包AI", "即梦AI", "可灵AI", "Midjourney",
+    # 入门 / 通用（9）
+    "AI怎么用", "AI是什么", "AI工具", "AI软件", "AI教程", "AI入门", "AI提示词", "AI怎么下载", "AI哪个好用",
+    # 办公 / 职场（7）
+    "AI做PPT", "AI办公", "AI表格", "AI写周报", "AI写简历", "AI面试", "AI会议记录",
+    # 图片 / 视频（10）
+    "AI绘画", "AI修图", "AI写真", "AI证件照", "AI视频", "AI剪辑", "AI配音", "AI短剧", "AI数字人", "AI换脸",
+    # 变现 / 自媒体（6）
+    "AI副业", "AI赚钱", "AI接单", "AI电商", "AI带货", "AI小红书",
+    # 学业（4）
+    "AI写论文", "AI写作业", "AI学英语", "AI复习",
+    # 编程 / Agent（5）
+    "AI编程", "AI写代码", "AI Agent", "Claude Code", "Cursor",
+    # 工具名（11）
+    "ChatGPT", "DeepSeek", "豆包AI", "即梦AI", "可灵AI", "Midjourney", "Kimi", "通义千问", "文心一言", "Gemini", "Grok",
 ]
 AI_TOKEN_RE = re.compile(
     r"ai|人工智能|大模型|大语言|智能体|chatgpt|gpt|deepseek|claude|midjourney|豆包|即梦|可灵|seedance|sora|agent|aigc|绘画|换脸|数字人",
@@ -84,16 +94,16 @@ def norm_key(s):
 ORDER = ["baidu", "bilibili", "douyin"]
 
 
-def aggregate(raw):
+def aggregate(raw, exclude_keys=None):
     """raw: [(source, seed, text, idx)] -> 去重排序后的条目；平台越多、命中种子越多、下拉越靠前越靠前。"""
-    seed_keys = {norm_key(s) for s in SEEDS}
+    exclude_keys = exclude_keys or set()
     agg = {}
     for src, seed, txt, idx in raw:
         t = re.sub(r"\s+", " ", (txt or "").strip())
         if len(t) < 3 or len(t) > 36:
             continue
         k = norm_key(t)
-        if not k or k in seed_keys:
+        if not k or k in exclude_keys:
             continue
         if re.search(r"\.(ai|com|cn|net|org)\b|https?://", t, re.I):
             continue
@@ -120,7 +130,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--day", default=dt.datetime.now().strftime("%Y-%m-%d"))
     args = ap.parse_args()
-    seeds = list(CFG.get("question_seeds") or SEEDS)
+    base_seeds = list(CFG.get("question_seeds") or SEEDS)
+    auto_path = Path(CFG["data_dir"]) / "question-auto-seeds.json"
+    auto_prev = []
+    if auto_path.exists():
+        try:
+            auto_prev = json.loads(auto_path.read_text(encoding="utf-8")).get("seeds", []) or []
+        except Exception:
+            auto_prev = []
+    auto_prev = [s for s in auto_prev if s not in base_seeds]
+    seeds = base_seeds + auto_prev
     snap = Path(CFG["data_dir"]) / "原始快照" / args.day
     snap.mkdir(parents=True, exist_ok=True)
     started = time.time()
@@ -152,14 +171,41 @@ def main():
                 for idx, v in vals:
                     raw.append((src, seed, v, idx))
 
-    merged = aggregate(raw)
+    # 只过滤掉“固定种子词本身”的自我回声；自动新增的种子词本身仍留在结果里，不会上榜一次就消失
+    merged = aggregate(raw, {norm_key(s) for s in base_seeds})
     sources_ok = sum(1 for s in stats.values() if s["ok"] > 0)
+
+    # 自动长新种子：从今天“3 平台都出现、够短、不是问句、还不认识”的高分下拉词里挑，最多 +5/天、存量 30
+    seed_keys_now = {norm_key(s) for s in seeds}
+    fresh = []
+    for it in merged:
+        if len(it["platforms"]) < 3:
+            continue
+        if not (4 <= len(it["text"]) <= 12):
+            continue
+        if re.search(r"[?？!！]", it["text"]):
+            continue
+        k = norm_key(it["text"])
+        if k in seed_keys_now:
+            continue
+        fresh.append(it["text"])
+        seed_keys_now.add(k)
+        if len(fresh) >= 5:
+            break
+    auto_new = (auto_prev + fresh)[-30:]
+    auto_path.write_text(json.dumps({"updated": dt.datetime.now().strftime("%Y-%m-%d %H:%M"), "seeds": auto_new},
+                                    ensure_ascii=False, indent=2), encoding="utf-8")
+
     doc = {
         "day": args.day,
         "generated_at": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "ok": sources_ok >= 2 and len(merged) > 0,
         "sources_ok": sources_ok,
         "seeds": len(seeds),
+        "seeds_base": len(base_seeds),
+        "auto_seeds_used": len(auto_prev),
+        "auto_added": fresh,
+        "auto_pool": auto_new,
         "stats": stats,
         "total_suggestions": len(raw),
         "merged": len(merged),
@@ -169,7 +215,8 @@ def main():
     }
     out = snap / "questions-raw.json"
     out.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"[questions] sources_ok={sources_ok}/3 raw={len(raw)} merged={len(merged)} secs={doc['secs']}")
+    print(f"[questions] sources_ok={sources_ok}/3 seeds={len(seeds)}(fixed {len(base_seeds)} + auto {len(auto_prev)}) "
+          f"raw={len(raw)} merged={len(merged)} secs={doc['secs']} auto_added={fresh}")
     for s, name, _ in [(k, v[0], v[1]) for k, v in SOURCES.items()]:
         st = stats[s]
         print(f"  {name}: ok={st['ok']}/{len(seeds)} fail={st['fail']}")
