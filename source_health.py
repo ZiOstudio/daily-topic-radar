@@ -73,20 +73,24 @@ def check_x(day, snap):
 def check_fxembed():
     started = time.time()
     req = urllib.request.Request(FX_STATUS, headers={"User-Agent": UA})
-    try:
+    proxy = (CFG.get("proxy") or "").strip()
+    openers = []
+    if proxy:
+        openers.append(urllib.request.build_opener(urllib.request.ProxyHandler({"http": proxy, "https": proxy})))
+    openers.append(NO_PROXY)
+    last = None
+    for op in openers:
         try:
-            with urllib.request.urlopen(req, timeout=12) as r:
+            with op.open(req, timeout=10) as r:
                 body = r.read().decode("utf-8", "replace")
                 code = r.status
-        except Exception:
-            with NO_PROXY.open(req, timeout=12) as r:
-                body = r.read().decode("utf-8", "replace")
-                code = r.status
-        d = json.loads(body)
-        ok = code == 200 and isinstance(d.get("status"), dict)
-        return ok, f"HTTP {code} · {time.time() - started:.1f}s" if ok else f"HTTP {code} 但返回里没有 status"
-    except Exception as e:
-        return False, f"{type(e).__name__}: {str(e)[:100]}"
+            d = json.loads(body)
+            if code == 200 and isinstance(d.get("status"), dict):
+                return True, f"HTTP {code} · {time.time() - started:.1f}s"
+            last = f"HTTP {code} 但返回里没有 status"
+        except Exception as e:
+            last = f"{type(e).__name__}: {str(e)[:100]}"
+    return False, last or "unknown"
 
 
 def check_page():
