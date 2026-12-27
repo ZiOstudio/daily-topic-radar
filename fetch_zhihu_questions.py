@@ -22,7 +22,7 @@ DEFAULT_KEYWORDS = ["AI怎么用", "零基础学AI", "AI工具推荐", "AI做PPT
 NODE_TEMPLATE = r"""
 const CFG = __CFG__;
 const fs = await import("node:fs/promises");
-const result = { ok: false, blocked: false, keywords: [], items: [], errors: [], started: new Date().toISOString() };
+const result = { ok: false, blocked: false, keywords: [], items: [], answers: [], errors: [], started: new Date().toISOString() };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let task, page;
 try {
@@ -59,7 +59,41 @@ try {
           const t = (a.innerText || "").replace(/\s+/g, " ").trim();
           if (t && t.length >= 4) seen.set(m[1], { qid: m[1], title: t, votes: 0 });
         }
-        return { body, items: [...seen.values()].slice(0, 30) };
+        const answers = [];
+        for (const card of document.querySelectorAll(".SearchResult-Card")) {
+          const rawText = card.innerText || "";
+          const flat = rawText.replace(/\s+/g, " ").trim();
+          const mv = flat.match(/赞同\s*(\d+)/);
+          if (!mv) continue;
+          const a = card.querySelector('a[href*="/answer/"]') || card.querySelector('a[href*="zhuanlan.zhihu.com/p/"]');
+          if (!a) continue;
+          const href = a.getAttribute("href") || "";
+          let url = "";
+          if (/\/answer\//.test(href)) {
+            const m = href.match(/\/question\/(\d+)\/answer\/(\d+)/) || (card.querySelector(".AnswerItem") && card.querySelector(".AnswerItem").getAttribute("name") && [null, "", card.querySelector(".AnswerItem").getAttribute("name")]);
+            if (!/^https?:/.test(href) && !m) continue;
+            url = "https://www.zhihu.com" + (href.startsWith("/") ? href : ("/answer/" + m[2]));
+            if (m && m[1] && !href.includes("/question/")) url = "https://www.zhihu.com/question/" + m[1] + "/answer/" + m[2];
+            if (!m || !m[1]) continue; // 没有题号拼不出可点回原页的链接，跳过
+          } else {
+            const m = href.match(/zhuanlan\.zhihu\.com\/p\/(\d+)/);
+            if (!m) continue;
+            url = "https://zhuanlan.zhihu.com/p/" + m[1];
+          }
+          const h2 = card.querySelector("h2.ContentItem-title");
+          const segs = rawText.split(/\n+/).map((s) => s.replace(/\s+/g, " ").trim()).filter(Boolean);
+          let title = h2 ? (h2.innerText || "").replace(/\s+/g, " ").trim() : "";
+          let author = "";
+          for (const s of segs.slice(h2 ? 1 : 0)) {
+            const ma = s.match(/^([^：:]{1,24})[：:]/);
+            if (ma && !/赞同|评论|阅读全文|添加评论/.test(ma[1])) { author = ma[1].trim(); break; }
+          }
+          if (!title) {
+            title = segs[0] && segs[0].length <= 60 && !/：/.test(segs[0]) ? segs[0] : flat.slice(0, 60);
+          }
+          answers.push({ type: /zhuanlan/.test(url) ? "article" : "answer", title, author, votes: parseInt(mv[1], 10), url });
+        }
+        return { body, items: [...seen.values()].slice(0, 30), answers };
       });
       if (snap.items.length === 0) {
         if (/验证|安全验证|请登录|登录后/.test(snap.body)) { result.blocked = true; result.errors.push(kw + ": 触发验证/登录墙"); break; }
@@ -68,6 +102,7 @@ try {
       }
       result.keywords.push(kw);
       for (const it of snap.items) result.items.push(Object.assign({ keyword: kw }, it));
+      for (const an of (snap.answers || [])) result.answers.push(Object.assign({ keyword: kw }, an));
     } catch (e) {
       result.errors.push(kw + ": " + String(e).slice(0, 160));
     }
@@ -107,6 +142,25 @@ def aggregate(hits, keywords):
     return out
 
 
+def aggregate_highlights(items):
+    by_url = {}
+    for a in items or []:
+        url = (a.get("url") or "").strip()
+        if not url:
+            continue
+        cur = by_url.setdefault(url, {"type": a.get("type") or "answer", "title": a.get("title") or "",
+                                       "author": a.get("author") or "", "votes": 0, "url": url, "keywords": []})
+        cur["votes"] = max(cur["votes"], int(a.get("votes") or 0))
+        if not cur["author"] and a.get("author"):
+            cur["author"] = a.get("author")
+        if not cur["title"] and a.get("title"):
+            cur["title"] = a.get("title")
+        kw = a.get("keyword") or ""
+        if kw and kw not in cur["keywords"]:
+            cur["keywords"].append(kw)
+    return sorted(by_url.values(), key=lambda x: -x["votes"])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--day", default=dt.datetime.now().strftime("%Y-%m-%d"))
@@ -123,7 +177,7 @@ def main():
         prev = json.loads(out_json.read_text(encoding="utf-8"))
         scraper = {"ok": prev.get("ok", False), "blocked": prev.get("blocked", False),
                    "keywords": prev.get("keywords_done") or [], "items": prev.get("hits") or [],
-                   "errors": prev.get("errors") or []}
+                   "answers": prev.get("answers") or [], "errors": prev.get("errors") or []}
     else:
         cfg = {
             "keywords": keywords,
@@ -149,6 +203,7 @@ def main():
 
     hits = scraper.get("items") or []
     questions = aggregate(hits, keywords)
+    highlights = aggregate_highlights(scraper.get("answers") or [])
     doc = {
         "day": day,
         "generated_at": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -158,6 +213,8 @@ def main():
         "keywords_done": scraper.get("keywords") or [],
         "questions_total": len(questions),
         "questions": questions[: int(CFG.get("zhihu_max_items", 20))],
+        "highlights": highlights[:20],
+        "answers": scraper.get("answers") or [],
         "hits": hits,
         "errors": scraper.get("errors") or [],
         "secs": round(time.time() - started, 1),
@@ -168,6 +225,8 @@ def main():
           f"questions={len(doc['questions'])} total={doc['questions_total']} secs={doc['secs']}")
     for q in doc["questions"][:10]:
         print(f"  Q: {q['title'][:60]} | 赞同{q['votes']} | 跨{len(q['keywords'])}个关键词 | {q['url']}")
+    for a in doc["highlights"][:6]:
+        print(f"  A: {a['title'][:50]} | 赞同{a['votes']} | {a['author']} | {a['type']}")
     if doc["errors"]:
         print("  errors:", "; ".join(doc["errors"][:4]))
 

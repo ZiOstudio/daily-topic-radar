@@ -28,7 +28,8 @@ AI_RE = re.compile(
     r"算力|芯片|Token|token|机器人|短剧|视频生成|生成式|Grok|Gemini|维普|勒索病毒|生成率", re.I)
 
 CAT = {"ai": "AI/科技", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu_questions": "知乎提问",
-       "bili_comments": "B站评论", "zhihu": "知乎", "bilibili": "B站热门", "ai_video": "AI视频", "x": "X/推特"}
+       "bili_comments": "B站评论", "xiaobai_watch": "小白在看", "zhihu": "知乎", "bilibili": "B站热门",
+       "ai_video": "AI视频", "x": "X/推特"}
 
 
 def fmt_count(n):
@@ -38,6 +39,20 @@ def fmt_count(n):
     if n >= 10000:
         return f"{n / 10000:.1f}万"
     return str(n)
+
+
+def num_value(s):
+    """把“赞”里的 1.2万 / 5461 / 赞 等字符串转成整数。"""
+    m = re.match(r"^\s*([\d.]+)\s*([万wWkK千]?)", str(s or ""))
+    if not m:
+        return 0
+    n = float(m.group(1))
+    u = m.group(2).lower()
+    if u in ("万", "w"):
+        n *= 10000
+    elif u in ("千", "k"):
+        n *= 1000
+    return int(n)
 ANGLES = {
     "anthropic_books": "AI 公司为什么抢旧书？数据授权、版权与“销毁”到底怎么回事？写前先核 850/851 吨等数字和原始报道。",
     "anthropic_panama": "Anthropic 最新动作是什么、对中国 AI 公司有什么影响；先看原文，别只看标题。",
@@ -527,6 +542,95 @@ def main():
             "note": "今天B站评论没抓到（可能浏览器未登录/被验证/空间被占用），详见页面顶部数据源自检；每天自动重试。",
             "items": [{"title": "今天B站评论没抓到（已计入源自检）", "link": "https://www.bilibili.com/", "heat": "", "angle": "", "tag": "评论提问", "placeholder": True}],
         }
+    # 7.7) 小白都在看：各平台高赞内容（小红书高赞笔记 / 知乎高赞回答与文章 / B站高赞视频与高赞评论）
+    watch_items = []
+    watch_xhs_n = watch_zh_n = watch_bv_n = watch_bc_n = 0
+    watch_seen = set()
+    # 小红书高赞笔记
+    for n in sorted(xhs_raw.get("notes") or [], key=lambda x: num_value(x.get("like")), reverse=True):
+        title = re.sub(r"\s+", " ", n.get("title") or "").strip()
+        like = num_value(n.get("like"))
+        if not title or like <= 0 or title in watch_seen:
+            continue
+        watch_seen.add(title)
+        watch_items.append({"title": title, "link": n.get("url", ""),
+                            "heat": f"小红书 · 赞 {fmt_count(like)} · {n.get('author', '')}".strip(" ·"),
+                            "angle": "", "tag": "高赞笔记"})
+        watch_xhs_n += 1
+        if watch_xhs_n >= 8:
+            break
+    # 知乎高赞回答 / 高赞文章
+    for a in (zhihu_q_raw.get("highlights") or []):
+        title = re.sub(r"\s+", " ", a.get("title") or "").strip()
+        if not title or title in watch_seen:
+            continue
+        watch_seen.add(title)
+        is_article = (a.get("type") == "article")
+        watch_items.append({"title": title, "link": a.get("url", ""),
+                            "heat": f"知乎{'文章' if is_article else '回答'} · 赞同 {fmt_count(a.get('votes', 0))} · {a.get('author', '')}".strip(" ·"),
+                            "angle": "", "tag": "高赞文章" if is_article else "高赞回答"})
+        watch_zh_n += 1
+        if watch_zh_n >= 8:
+            break
+    # B站高赞视频
+    bv_seen = set()
+    for v in sorted(bili_c_raw.get("videos") or [], key=lambda x: (int(x.get("like") or 0), int(x.get("view") or 0)), reverse=True):
+        title = re.sub(r"\s+", " ", v.get("title") or "").strip()
+        bvid = v.get("bvid") or ""
+        if not title or not bvid or bvid in bv_seen:
+            continue
+        bv_seen.add(bvid)
+        watch_items.append({"title": title, "link": v.get("url", ""),
+                            "heat": f"B站视频 · 点赞 {fmt_count(v.get('like', 0))} · 播放 {fmt_count(v.get('view', 0))} · {v.get('owner', '')}".strip(" ·"),
+                            "angle": "", "tag": "高赞视频"})
+        watch_bv_n += 1
+        if watch_bv_n >= 4:
+            break
+    # B站高赞评论（跳过带链接/广告和已经进了“评论提问”的原句）
+    q_texts = {re.sub(r"\s+", " ", q.get("text") or "").strip() for q in bili_c_questions[:20]}
+    bc_candidates = []
+    for v in bili_c_raw.get("videos") or []:
+        vtitle = re.sub(r"_哔哩哔哩_bilibili\s*$", "", v.get("title") or "").strip()
+        for c in v.get("comments") or []:
+            txt = re.sub(r"\s+", " ", re.sub(r"@\S+\s*", "", c.get("text") or "")).strip()
+            txt = re.sub(r"\[[^\[\]]{1,8}\]", "", txt).strip()
+            like = int(c.get("like") or 0)
+            if like < 30 or len(txt) < 5 or "http" in txt or "www." in txt:
+                continue
+            if txt in q_texts:
+                continue
+            bc_candidates.append((like, txt, vtitle, v.get("url", "")))
+    bc_candidates.sort(key=lambda x: x[0], reverse=True)
+    bc_seen = set()
+    for like, txt, vtitle, vurl in bc_candidates:
+        if txt in bc_seen:
+            continue
+        bc_seen.add(txt)
+        short = txt if len(txt) <= 80 else txt[:80].rstrip() + "…"
+        watch_items.append({"title": short, "link": vurl,
+                            "heat": f"B站评论 · 赞 {fmt_count(like)} · 来自《{vtitle[:24]}》",
+                            "angle": "", "tag": "高赞评论"})
+        watch_bc_n += 1
+        if watch_bc_n >= 6:
+            break
+    watch_section = None
+    if watch_items:
+        watch_section = {
+            "id": "xiaobai_watch",
+            "title": "小白都在看（各平台高赞内容：笔记 / 回答 / 视频 / 评论）",
+            "note": f"和上面“小白都在问”（需求线索）分开：这里列 AI 领域已经拿到高赞的内容（供给/爆款参考）——"
+                    f"小红书 {len(xhs_raw.get('notes') or [])} 篇 AI 笔记取赞最高 {watch_xhs_n} 条、知乎搜索高赞回答/文章取前 {watch_zh_n} 条、"
+                    f"B站 {bili_c_raw.get('videos_total', 0)} 个视频取点赞最高 {watch_bv_n} 个 + 高赞评论 {watch_bc_n} 条。"
+                    f"高赞说明被传播过，不等于事实、也不一定适合你；点标题回原平台核实。可以拿这里的爆款写法，去回答“小白都在问”里的问题。",
+            "items": watch_items,
+        }
+    elif xhs_path.exists() or zhihu_q_path.exists() or bili_c_path.exists():
+        watch_section = {
+            "id": "xiaobai_watch",
+            "title": "小白都在看（各平台高赞内容：笔记 / 回答 / 视频 / 评论）",
+            "note": "今天高赞内容没抓到（可能浏览器未登录/被验证/空间被占用），详见页面顶部数据源自检；每天自动重试。",
+            "items": [{"title": "今天小白都在看没抓到（已计入源自检）", "link": "https://www.zhihu.com/", "heat": "", "angle": "", "tag": "小白在看", "placeholder": True}],
+        }
     total_hits = sum(len(v) for k, v in secs.items() if k != "今日头条")
     sections = [
         {"id": "ai", "title": "AI / 科技 / 内容热题（按热度自动排序，全部列出）", "note": "同一事件合并为一条，热度里保留各平台排名；条目标题与链接取热度最高的来源。今日头条已按要求去掉，不参与。你从里面选，不由 Bot 替你定。", "items": ai_items},
@@ -539,6 +643,8 @@ def main():
         sections.append(zhihu_q_section)
     if bili_c_section:
         sections.append(bili_c_section)
+    if watch_section:
+        sections.append(watch_section)
     sections.append(zhihu)
     if bili_hot_section:
         sections.append(bili_hot_section)
@@ -557,6 +663,8 @@ def main():
         parts.append(f"知乎 {zhihu_q_raw.get('questions_total', 0)} 个问题里取前 {len(zhihu_q_items)} 条")
     if bili_c_questions:
         parts.append(f"B站 {bili_c_raw.get('videos_total', 0)} 个视频 {bili_c_raw.get('comments_total', 0)} 条评论里筛出 {len(bili_c_questions)} 条提问")
+    if watch_items:
+        parts.append(f"各平台高赞内容 {len(watch_items)} 条（小红书笔记/知乎回答/B站视频与评论）")
     if x_items:
         parts.append(f"X/推特 {len(x_items)} 条热帖")
     doc = {
@@ -578,6 +686,7 @@ def main():
             "bili_comments_json": str(bili_c_path) if bili_c_path.exists() else "",
             "bili_videos": bili_c_raw.get("videos_total", 0), "bili_comments": bili_c_raw.get("comments_total", 0),
             "bili_questions": len(bili_c_questions),
+            "xiaobai_watch": len(watch_items),
             "x_json": str(x_path) if x_path.exists() else "", "x_items": len(x_items),
         },
     }
@@ -585,6 +694,7 @@ def main():
     out.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
     print("WROTE", out, "AI", len(ai_items), "questions", q_match_count, "xhs_questions", len(xhs_items),
           "zhihu_questions", len(zhihu_q_items), "bili_comments", len(bili_c_items),
+          "xiaobai_watch", len(watch_items),
           "zhihu", len(zhihu["items"]), "bilibili", bili_match_count, "bili_hotwords", len(bili["items"]), "x", len(x_items))
     for i, it in enumerate(ai_items[:10], 1):
         print(f"{i}. {it['title'][:60]} | {it['heat'][:90]}")

@@ -73,7 +73,12 @@ try {
             const st = window.__INITIAL_STATE__ || {};
             const aid = st.aid;
             if (!aid) return { ok: false, error: "页面没拿到 aid" };
-            const out = { ok: true, aid: String(aid), comments: [], codes: [], error: "" };
+            const vd = st.videoData || {};
+            const stat = vd.stat || {};
+            const out = { ok: true, aid: String(aid), comments: [], codes: [], error: "",
+              video: { title: (vd.title || document.title || "").replace(/_哔哩哔哩_bilibili\s*$/, ""),
+                       owner: (vd.owner && vd.owner.name) || "", view: stat.view || 0, like: stat.like || 0,
+                       reply: stat.reply || 0, favorite: stat.favorite || 0, pubdate: vd.pubdate || 0 } };
             let next = 0;
             for (let p = 0; p < maxPages; p++) {
               const resp = await fetch("https://api.bilibili.com/x/v2/reply/main?type=1&oid=" + aid + "&mode=3&next=" + next, { credentials: "include" });
@@ -99,7 +104,10 @@ try {
             return out;
           }, { maxPages: CFG.commentsPages, maxComments: CFG.maxCommentsPerVideo });
           if (data.ok) {
-            result.videos.push({ keyword: kw, bvid: v.bvid, aid: data.aid, title: v.title, url: vurl, comments: data.comments });
+            const vinfo = data.video || {};
+            result.videos.push({ keyword: kw, bvid: v.bvid, aid: data.aid, title: v.title, url: vurl,
+              owner: vinfo.owner || "", view: vinfo.view || 0, like: vinfo.like || 0, reply: vinfo.reply || 0,
+              favorite: vinfo.favorite || 0, comments: data.comments });
           } else {
             result.errors.push(kw + " " + v.bvid + ": " + (data.error || "没拿到评论"));
           }
