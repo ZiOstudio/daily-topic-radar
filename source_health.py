@@ -125,6 +125,21 @@ def check_bilibili(day, snap):
     return False, b.get("error") or "B站热门榜没抓到"
 
 
+def check_questions(day, snap):
+    p = snap / "questions-raw.json"
+    if not p.exists():
+        return False, "今天的 questions-raw.json 不存在（搜索下拉词采集没跑）"
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except Exception as e:
+        return False, f"JSON 解析失败: {e}"
+    if d.get("ok"):
+        return True, (f"{d.get('sources_ok')}/3 个平台可用 · {d.get('seeds')} 个种子词 · "
+                      f"原始 {d.get('total_suggestions')} 条 → 合并去重 {d.get('merged')} 条 · {d.get('secs')}s")
+    errs = d.get("errors") or []
+    return False, f"只有 {d.get('sources_ok')}/3 个平台可用，合并 {d.get('merged')} 条" + (f"；{errs[0]}" if errs else "")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default=dt.datetime.now().strftime("%Y-%m-%d"))
@@ -143,6 +158,7 @@ def main():
     add("trendradar", "TrendRadar（10 平台热榜，已去今日头条）", lambda: check_trendradar(day, snap))
     add("intel", "intel-radar（AI 垂类源）", lambda: check_intel(day, snap))
     add("bilibili", "B站热门榜（bilibili.com）", lambda: check_bilibili(day, snap))
+    add("questions", "搜索下拉词（小白都在问：百度 / B站 / 抖音）", lambda: check_questions(day, snap))
     add("muse-xkit", "muse-xkit（X 搜帖）", lambda: check_x(day, snap))
     add("fxembed", "FxEmbed（X 单帖接口）", check_fxembed)
     add("page", "本地页面服务", check_page)

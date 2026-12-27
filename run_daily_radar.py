@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """[INPUT] 配置（radar_config.py：tools 目录里的 TrendRadar / intel-radar / muse-xkit + 可选 FxEmbed）、当天日期
-[OUTPUT] 数据目录 原始快照\\<日期>\\ 下的原始热榜、intel JSON、x-raw.json、channels-raw.json（B站热门）、日志与 daily-raw.md
+[OUTPUT] 数据目录 原始快照\\<日期>\\ 下的原始热榜、intel JSON、x-raw.json、channels-raw.json（B站热门）、questions-raw.json（搜索下拉词/小白在问）、日志与 daily-raw.md
 [POS] 每日选题雷达只做“采集+整理原始信号”；选题筛选/写文件由主 Bot 按当日快照完成
 [PROTOCOL] 变更时更新本头部，然后检查 AGENTS.md；路径一律从 radar_config 取，不写死本机
 """
@@ -147,7 +147,25 @@ def main():
     else:
         print("[fetch_channels] reuse", ch_json)
 
-    # 5) daily-raw.md
+    # 5) 搜索下拉词（小白都在问）：百度 / B站 / 抖音下拉词，失败只降级
+    q_json = snap / "questions-raw.json"
+    need_q = not args.reuse or not q_json.exists()
+    if need_q:
+        started_q = dt.datetime.now()
+        try:
+            env_q = os.environ.copy()
+            env_q.update(env_extra)
+            p = subprocess.run([sys.executable, "-X", "utf8", str(Path(__file__).resolve().parent / "fetch_questions.py"), "--day", day],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, env=env_q)
+            (snap / "questions-fetch.log").write_text((p.stdout or "") + "\n" + (p.stderr or ""), encoding="utf-8")
+            print(f"[fetch_questions] rc={p.returncode} secs={int((dt.datetime.now()-started_q).total_seconds())}")
+        except Exception as e:
+            (snap / "questions-fetch.log").write_text(f"ERROR {type(e).__name__}: {e}", encoding="utf-8")
+            print("[fetch_questions] ERROR", e)
+    else:
+        print("[fetch_questions] reuse", q_json)
+
+    # 6) daily-raw.md
     lines = [f"# 每日选题雷达·原始信号 {day}", ""]
     lines.append(f"生成时间：{dt.datetime.now():%Y-%m-%d %H:%M}（北京时间）")
     lines.append("说明：以下只是雷达采集的标题/热词，不等于事实，写前先点原链接核实。")
@@ -217,6 +235,21 @@ def main():
             lines.append(f"- B站热门榜没抓到：{b.get('error', '未知原因')}")
     else:
         lines.append("- 未取得 channels-raw.json。")
+    lines.append("")
+    lines.append("## 5. 搜索下拉词（小白都在问：百度 / B站 / 抖音）")
+    if q_json.exists():
+        try:
+            qd = json.loads(q_json.read_text(encoding="utf-8"))
+        except Exception:
+            qd = {}
+        if qd.get("items"):
+            lines.append(f"- {qd.get('sources_ok')}/3 个平台可用 · {qd.get('seeds')} 个种子词 · 原始 {qd.get('total_suggestions')} 条 → 合并去重 {qd.get('merged')} 条；靠前的：")
+            for i, x in enumerate(qd["items"][:12], 1):
+                lines.append(f"- {i}. {x['text']}（{'/'.join(x['platforms'])}，种子 {len(x['seeds'])}）")
+        else:
+            lines.append("- 今天没抓到搜索下拉词（详见 questions-fetch.log）。")
+    else:
+        lines.append("- 未取得 questions-raw.json。")
     (snap / "daily-raw.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("SNAP", snap)
     print("files", [p.name for p in snap.iterdir() if p.is_file()])

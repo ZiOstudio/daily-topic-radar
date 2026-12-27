@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """[INPUT] 配置（radar_config.py）+ 原始快照/<日期>/ 的 trendradar-*.txt、intel-radar.json、x-raw.json、channels-raw.json
-[OUTPUT] 数据目录 topics-<日期>.json —— 每日选题清单（AI/科技热题 + 知乎 Top10 + B站热门AI视频 + B站 AI热词 + X/推特热帖；已去掉今日头条与抖音）
+[OUTPUT] 数据目录 topics-<日期>.json —— 每日选题清单（AI/科技热题 + 小白都在问 + 知乎 Top10 + B站热门AI视频 + B站 AI热词 + X/推特热帖；已去掉今日头条与抖音板块）
 [POS] 每日选题自动整理器：代替人工从原始热榜里一条条抄；主 Bot 可直接用它，再视情况补切口
 [PROTOCOL] 变更时更新本头部，然后检查 AGENTS.md；只读原始快照，不改原始数据
 """
@@ -13,6 +13,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -26,7 +27,7 @@ AI_RE = re.compile(
     r"AI|人工智能|大模型|模型|Agent|智能体|DeepSeek|Claude|OpenAI|Anthropic|GPT|Sora|Seedance|可灵|即梦|"
     r"算力|芯片|Token|token|机器人|短剧|视频生成|生成式|Grok|Gemini|维普|勒索病毒|生成率", re.I)
 
-CAT = {"ai": "AI/科技", "zhihu": "知乎", "bilibili": "B站热门", "ai_video": "AI视频", "x": "X/推特"}
+CAT = {"ai": "AI/科技", "questions": "小白在问", "zhihu": "知乎", "bilibili": "B站热门", "ai_video": "AI视频", "x": "X/推特"}
 
 
 def fmt_count(n):
@@ -219,6 +220,13 @@ def main():
             ch_raw = json.loads(ch_path.read_text(encoding="utf-8"))
         except Exception as e:
             print("channels-raw 读取失败:", e)
+    q_path = BASE / "原始快照" / day / "questions-raw.json"
+    q_raw = {}
+    if q_path.exists():
+        try:
+            q_raw = json.loads(q_path.read_text(encoding="utf-8"))
+        except Exception as e:
+            print("questions-raw 读取失败:", e)
 
     # 1) 收集所有 AI/科技相关条目（按用户要求：今日头条不进清单也不参与聚类）
     raw = []
@@ -367,11 +375,46 @@ def main():
             "note": "搜索结果是搜索索引混排，只保留近 7 天；点赞/浏览由 FxEmbed 核对（核对失败时用 muse-xkit 返回数据）。推文是第三方观点，不是事实。",
             "items": x_items,
         }
+    # 6) 小白都在问：百度 / B站 / 抖音 搜索下拉词聚合
+    Q_PLAT = {"baidu": "百度", "bilibili": "B站", "douyin": "抖音"}
+    q_items = []
+    for x in (q_raw.get("items") or [])[:25]:
+        text = (x.get("text") or "").strip()
+        if not text:
+            continue
+        plats = " / ".join(Q_PLAT.get(p, p) for p in (x.get("platforms") or []))
+        n_seeds = len(x.get("seeds") or [])
+        q_items.append({
+            "title": text,
+            "link": "https://www.baidu.com/s?wd=" + quote(text),
+            "heat": plats + (f" · 跨 {n_seeds} 个种子词" if n_seeds > 1 else ""),
+            "angle": "", "tag": "小白在问",
+        })
+    q_match_count = len(q_items)
+    q_section = None
+    if q_items:
+        q_section = {
+            "id": "questions",
+            "title": "小白都在问（百度 / B站 / 抖音 搜索下拉词聚合）",
+            "note": f"用 {q_raw.get('seeds', 30)} 个 AI 入门种子词（AI怎么用、AI做PPT、AI绘画、AI副业…）去问三个平台的搜索下拉框，"
+                    f"原始 {q_raw.get('total_suggestions', 0)} 条合并去重成 {q_raw.get('merged', 0)} 条，"
+                    f"按“出现平台数 + 跨种子词数 + 下拉排名”取前 {q_match_count} 条。下拉词=大家正在搜什么、问什么，只是需求线索不是事实；点标题看搜索结果。",
+            "items": q_items,
+        }
+    elif q_raw.get("errors") or q_path.exists():
+        q_section = {
+            "id": "questions",
+            "title": "小白都在问（百度 / B站 / 抖音 搜索下拉词聚合）",
+            "note": "今天搜索下拉词没抓到（详见页面顶部数据源自检）；每天自动重试。",
+            "items": [{"title": "今天搜索下拉词没抓到（已计入源自检）", "link": "https://www.baidu.com/", "heat": "", "angle": "", "tag": "小白在问", "placeholder": True}],
+        }
     total_hits = sum(len(v) for k, v in secs.items() if k != "今日头条")
     sections = [
         {"id": "ai", "title": "AI / 科技 / 内容热题（按热度自动排序，全部列出）", "note": "同一事件合并为一条，热度里保留各平台排名；条目标题与链接取热度最高的来源。今日头条已按要求去掉，不参与。你从里面选，不由 Bot 替你定。", "items": ai_items},
-        zhihu,
     ]
+    if q_section:
+        sections.append(q_section)
+    sections.append(zhihu)
     if bili_hot_section:
         sections.append(bili_hot_section)
     sections.append(bili)
@@ -381,6 +424,8 @@ def main():
              f"intel-radar 免费源 {intel.get('stats', {}).get('items', 0)} 条"]
     if bili_ch.get("ok"):
         parts.append(f"B站热门榜 {bili_total} 条里筛出 {bili_match_count} 条 AI/科技")
+    if q_match_count:
+        parts.append(f"搜索下拉词 {q_raw.get('sources_ok', 0)} 平台合并去重 {q_raw.get('merged', 0)} 条取前 {q_match_count}")
     if x_items:
         parts.append(f"X/推特 {len(x_items)} 条热帖")
     doc = {
@@ -393,12 +438,14 @@ def main():
             "intel_json": str(intel_path) if intel_path else "", "intel_items": intel.get("stats", {}).get("items", 0),
             "channels_json": str(ch_path) if ch_path.exists() else "",
             "bilibili_total": bili_total, "bilibili_matches": bili_match_count,
+            "questions_json": str(q_path) if q_path.exists() else "", "questions_items": q_match_count,
+            "questions_total_suggestions": q_raw.get("total_suggestions", 0), "questions_merged": q_raw.get("merged", 0),
             "x_json": str(x_path) if x_path.exists() else "", "x_items": len(x_items),
         },
     }
     out = Path(args.out) if args.out else (BASE / f"topics-{day}.json")
     out.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
-    print("WROTE", out, "AI", len(ai_items), "zhihu", len(zhihu["items"]), "bilibili", bili_match_count, "bili_hotwords", len(bili["items"]), "x", len(x_items))
+    print("WROTE", out, "AI", len(ai_items), "questions", q_match_count, "zhihu", len(zhihu["items"]), "bilibili", bili_match_count, "bili_hotwords", len(bili["items"]), "x", len(x_items))
     for i, it in enumerate(ai_items[:10], 1):
         print(f"{i}. {it['title'][:60]} | {it['heat'][:90]}")
 

@@ -18,7 +18,7 @@ from radar_config import CFG
 
 BASE = Path(CFG["data_dir"])
 MIRROR_DIR = (CFG.get("mirror_dir") or "").strip()
-CAT = {"ai": "AI/科技", "zhihu": "知乎", "bilibili": "B站热门", "ai_video": "AI视频", "x": "X/推特"}
+CAT = {"ai": "AI/科技", "questions": "小白在问", "zhihu": "知乎", "bilibili": "B站热门", "ai_video": "AI视频", "x": "X/推特"}
 
 
 def load_health():
@@ -294,8 +294,8 @@ def render_html(docs, weekly):
     # 顶部概览卡
     total_daily = counts[latest["date"]]
     ai_count = len((latest.get("sections") or [{}])[0].get("items", []))
-    sec_labels = {"ai": "AI / 科技热题", "zhihu": "知乎 Top10", "bilibili": "B站热门", "ai_video": "B站热搜词", "x": "X / 推特"}
-    sec_short = {"ai": "AI科技", "zhihu": "知乎", "bilibili": "B站热门", "ai_video": "B站热搜", "x": "X推特"}
+    sec_labels = {"ai": "AI / 科技热题", "questions": "小白在问", "zhihu": "知乎 Top10", "bilibili": "B站热门", "ai_video": "B站热搜词", "x": "X / 推特"}
+    sec_short = {"ai": "AI科技", "questions": "小白在问", "zhihu": "知乎", "bilibili": "B站热门", "ai_video": "B站热搜", "x": "X推特"}
     latest_secs = [s for s in latest.get("sections", []) if s.get("id")]
     plat_sub = " · ".join(sec_short.get(s.get("id"), s.get("title", "")) for s in latest_secs)
     stat_cards = (

@@ -6,7 +6,7 @@
   <img alt="api key" src="https://img.shields.io/badge/API%20Key-不需要-brightgreen">
 </p>
 
-把 10 个中文热榜、B站热门、AI 垂类源和 X/推特热帖每天自动抓一遍，在本机生成一页按热度排好的完整选题清单。
+把 10 个中文热榜、B站热门、AI 垂类源、百度/B站/抖音搜索下拉词和 X/推特热帖每天自动抓一遍，在本机生成一页按热度排好的完整选题清单。
 
 **免费、不需要任何 API Key、数据只存在自己电脑；不替你挑题，只把清单、热度和原链接列出来，你自己选。**
 
@@ -19,9 +19,10 @@
 
 ## 它有什么
 
-- **一份完整清单**：AI/科技/内容热题按跨平台热度自动合并排序；知乎 Top10、B站热门视频（热门榜 Top50 里筛 AI/科技相关）、B站 AI 热搜词、X/推特热帖分板块列出来，不截断、不替你砍成一条。
+- **一份完整清单**：AI/科技/内容热题按跨平台热度自动合并排序；**小白都在问**（百度/B站/抖音搜索下拉词聚合）、知乎 Top10、B站热门视频（热门榜 Top50 里筛 AI/科技相关）、B站 AI 热搜词、X/推特热帖分板块列出来，不截断、不替你砍成一条。
+- **小白都在问**：用 30 个 AI 入门种子词（AI怎么用、AI做PPT、AI绘画、AI副业…）去查百度 / B站 / 抖音的搜索下拉框，今天拿到 880 条原始词、合并去重 719 条，按“出现平台数 + 跨种子词数 + 下拉排名”取前 25 条——从“大家正在问什么”反推视频选题。
 - **本地网页**：搜索框、板块筛选、近 7 天热门聚合（上榜天数 + 累计热度）与 Top8 条形图；周一、周日默认打开周榜；每 30 秒检查更新，每天 08:30 后自动刷新。
-- **数据源自检**：6 项检查（TrendRadar / intel-radar / B站热门榜 / muse-xkit / FxEmbed / 本地页面服务）。哪项 API 失效，页面顶部橙色条直接点名，每天早报也会提醒。
+- **数据源自检**：7 项检查（TrendRadar / intel-radar / B站热门榜 / 搜索下拉词 / muse-xkit / FxEmbed / 本地页面服务）。哪项 API 失效，页面顶部橙色条直接点名，每天早报也会提醒。
 - **复制方便**：每条有“复制”按钮（标题 + 原链接）；“复制当天清单”一键把整天清单复制成 Markdown，方便丢给 AI 或存档。
 - **零手工**：一条命令跑完采集 → 整理清单 → 自检 → 渲染页面；Windows 安装器自动建每日计划任务和桌面像素小鲸鱼图标。
 
@@ -34,6 +35,7 @@
 | [sansan0/TrendRadar](https://github.com/sansan0/TrendRadar) | 百度热搜、华尔街见闻、澎湃新闻、B站热搜、财联社热门、凤凰网、贴吧、微博、抖音、知乎共 10 个热榜（已去掉今日头条） | GPL-3.0 | 主力；安装时从上游下载，不打包进本仓库 |
 | [garycaogan/gary-intel-radar](https://github.com/garycaogan/gary-intel-radar) | AI / AI 视频垂类源（B站搜索与热门、GitHub、Hugging Face、HN、量子位、Product Hunt）与 B站 AI 热搜词，免费源模式 | MIT | 只用免费源、不配任何 Key、不调用模型 |
 | [哔哩哔哩热门榜](https://www.bilibili.com/popular) | B站热门榜 Top 50 里筛 AI / 科技相关视频，带 UP主、播放、点赞、原视频链接 | 公开接口（免登录） | 只列 AI/科技相关，避免掺入娱乐八卦 |
+| 百度 / B站 / 抖音 搜索下拉词 | 30 个 AI 入门种子词在三个平台的下拉搜索建议，合并去重后按跨平台/跨种子/下拉排名排序 | 公开接口（免登录） | 代表“小白都在问”板块；知乎建议接口 403、小红书/微信需登录，未接入 |
 | [Jonnyhlkw/muse-xkit](https://github.com/Jonnyhlkw/muse-xkit) + [FxEmbed](https://docs.fxembed.com/api/introduction) | X/推特：muse-xkit 搜索找帖，FxEmbed 公开接口核对点赞/转发/浏览 | MIT / 公开 API | 不需要 API Key、不登录 X；只留近 7 天，按“点赞 + 3×转发”排序 |
 | 本仓库（我们写的整理层） | 跨平台合并去重、热度排序、近 7 天聚合、网页、源自检、安装器 | MIT | 见本文件与 [THIRD_PARTY.md](THIRD_PARTY.md) |
 
@@ -91,12 +93,12 @@ git -c http.proxy=http://127.0.0.1:7897 -c https.proxy=http://127.0.0.1:7897 clo
 ## 装完之后每天怎么用
 
 - **看清单**：双击桌面“每日选题雷达”→ 浏览器打开 `http://127.0.0.1:8765/`。
-  - “今天 / 某日选题”看当天完整清单，旧日期可切换；“近 7 天热门”看过去一周累计热度，可按“全部 / AI科技 / 知乎 / B站热门 / AI视频 / X推特”筛。
+  - “今天 / 某日选题”看当天完整清单，旧日期可切换；“近 7 天热门”看过去一周累计热度，可按“全部 / AI科技 / 小白在问 / 知乎 / B站热门 / AI视频 / X推特”筛。
   - 也可以直接用链接参数：`http://127.0.0.1:8765/#daily`、`http://127.0.0.1:8765/#weekly`。
 - **每天自动更新**：Windows 安装器会建计划任务 `DailyTopicRadar`，每天 08:30 调 `run-daily.cmd`（采集 → 整理 → 自检 → 渲染），跑完页面自动刷新。删除：`schtasks /Delete /TN DailyTopicRadar /F`。
   - 想在聊天里每天收到早报？这一步交给你的 Agent 做即可：让它每天读 `data/topics-YYYY-MM-DD.json` 的 `sections` 并在对话里列出前 10 条。
 - **手动补跑**：`"<数据目录>\run-daily.cmd"`；只看不采：`python run_pipeline.py --skip-collect`。
-- **源自检**：页面顶部“数据源自检”绿色=全部正常，橙色=哪项挂了并点名；点一下可展开 6 项明细（也可看 `data/health-latest.json`）。
+- **源自检**：页面顶部“数据源自检”绿色=全部正常，橙色=哪项挂了并点名；点一下可展开 7 项明细（也可看 `data/health-latest.json`）。
 
 ## 配置（config.json）
 
@@ -109,6 +111,7 @@ git -c http.proxy=http://127.0.0.1:7897 -c https.proxy=http://127.0.0.1:7897 clo
 | `proxy` | 可选代理，例 `http://127.0.0.1:7897`；不填则直连 |
 | `port` | 网页端口，默认 8765 |
 | `x_queries` / `x_count` / `x_window_days` / `x_max_items` | X 搜索关键词、每词条数、只保留几天、最多展示几条 |
+| `question_seeds` | 可选：替换“小白都在问”的 30 个种子词（默认是一组 AI 入门词，如 AI怎么用 / AI做PPT / AI副业） |
 | `mirror_dir` | 可选：把生成好的 `index.html` 另复制一份到别的目录 |
 
 ## 目录结构
@@ -124,8 +127,9 @@ daily-topic-radar/
 ├─ run_daily_radar.py                 采集：TrendRadar + intel-radar + X + B站
 ├─ fetch_x.py                         X/推特：muse-xkit 搜帖 + FxEmbed 核对
 ├─ fetch_channels.py                  B站热门榜：Top 50 热门视频（整理时筛 AI/科技相关）
+├─ fetch_questions.py                 搜索下拉词：百度 / B站 / 抖音对 30 个 AI 入门种子词的建议词 → 小白都在问
 ├─ build_daily_topics.py              生成当天清单（合并去重 + 热度排序）
-├─ source_health.py                   数据源自检（6 项）
+├─ source_health.py                   数据源自检（7 项）
 ├─ render_dashboard.py                渲染 index.html / 日 md / 周榜 JSON
 ├─ dashboard_template.html            页面模板
 ├─ radar_server.py                    本地只读网页服务 + /api/version + /api/health
@@ -136,7 +140,8 @@ daily-topic-radar/
 
 ## 常见问题
 
-- **要填 API Key 吗？** 不用。TrendRadar、intel-radar 免费源、B站热门榜公开接口、muse-xkit、FxEmbed 全部免 Key；免费模式没有 AI 点评。
+- **“小白都在问”是怎么来的？** 取 30 个 AI 入门种子词（可在 config.json 的 `question_seeds` 里自己改），分别查百度、B站、抖音的公开搜索下拉词，合并去重后按“出现平台数 + 跨种子词数 + 下拉排名”排序，取前 25 条；点标题会跳百度搜索结果。它是需求线索不是事实；今天 880 条原始词 → 719 条去重 → 前 25 条入清单，全程约 1 分钟。知乎搜索建议接口返回 403、小红书和微信搜一搜需要登录，暂未接入。
+- **要填 API Key 吗？** 不用。TrendRadar、intel-radar 免费源、B站热门榜公开接口、百度/B站/抖音搜索下拉词、muse-xkit、FxEmbed 全部免 Key；免费模式没有 AI 点评。
 - **为什么 X 板块今天没有帖子？** X 源靠 muse-xkit 的搜索腿，偶尔会搜不到；页面自检条会标橙点名，第二天会自动重试。网络受限时安装加 `--proxy`，或在 config.json 里填 `proxy`。
 - **为什么没有今日头条和抖音？** 今日头条按要求去掉了（不抓也不列）；抖音免登录只开放 50 条总热榜、基本筛不出 AI 话题，搜索接口要登录，所以没有接入。
 - **B站板块怎么筛的？** 抓 B站热门榜 Top 50，标题或简介命中 AI/科技关键词的才留在板块里（今天命中 6 条）；B站 AI 热搜词单独一块。
@@ -153,6 +158,7 @@ daily-topic-radar/
 - **[FxEmbed / FxTwitter](https://docs.fxembed.com/api/introduction)** —— 免登录、免 Key 的公开 JSON 接口，用来核对 X 单帖的点赞、转发、浏览与作者。
 - **[ourongxing/newsnow](https://github.com/ourongxing/newsnow)** —— TrendRadar 的热榜数据来自 NewsNow 的公开聚合接口，一并感谢这个上游。
 - **[哔哩哔哩](https://www.bilibili.com/popular)** —— 公开的热门榜接口，让我们能拿到 B站 热门视频的 UP主、播放与点赞。
+- **百度、哔哩哔哩、抖音的公开搜索下拉词接口** —— “小白都在问”板块靠它们把“大家正在搜什么”聚出来，一并感谢。
 - **[PyYAML](https://pyyaml.org/)** —— 我们这层的唯一第三方 Python 依赖；以及所有上游项目依赖的 [Python](https://www.python.org/) 生态。
 
 以上项目各自保留自己的许可证和版权；本仓库只包含我们写的整理层，详见 [THIRD_PARTY.md](THIRD_PARTY.md)。
