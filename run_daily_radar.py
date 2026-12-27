@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """[INPUT] 配置（radar_config.py：tools 目录里的 TrendRadar / intel-radar / muse-xkit + 可选 FxEmbed）、当天日期
-[OUTPUT] 数据目录 原始快照\\<日期>\\ 下的原始热榜、intel JSON、x-raw.json、channels-raw.json（B站热门）、questions-raw.json（搜索下拉词）、xhs-raw.json（小红书·小白在问，可选）、日志与 daily-raw.md
+[OUTPUT] 数据目录 原始快照\\<日期>\\ 下的原始热榜、intel JSON、x-raw.json、channels-raw.json（B站热门）、questions-raw.json（搜索下拉词）、xhs-raw.json（小红书·小白在问，可选）、zhihu-questions-raw.json（知乎提问，可选）、bili-comments-raw.json（B站评论提问，可选）、日志与 daily-raw.md
 [POS] 每日选题雷达只做“采集+整理原始信号”；选题筛选/写文件由主 Bot 按当日快照完成
 [PROTOCOL] 变更时更新本头部，然后检查 AGENTS.md；路径一律从 radar_config 取，不写死本机
 """
@@ -181,8 +181,46 @@ def main():
             except Exception as e:
                 (snap / "xhs-run.log").write_text(f"ERROR {type(e).__name__}: {e}", encoding="utf-8")
                 print("[fetch_xhs] ERROR", e)
+    else:
+        print("[fetch_xhs] reuse", xhs_json)
+
+    # 5.6) 知乎提问（可选：zhihu_enabled=true 且本机 ego 浏览器已登录知乎；失败只降级）
+    if CFG.get("zhihu_enabled"):
+        zhihu_json = snap / "zhihu-questions-raw.json"
+        need_zhihu = not args.reuse or not zhihu_json.exists()
+        if need_zhihu:
+            started_zh = dt.datetime.now()
+            try:
+                env_zh = os.environ.copy()
+                env_zh.update(env_extra)
+                p = subprocess.run([sys.executable, "-X", "utf8", str(Path(__file__).resolve().parent / "fetch_zhihu_questions.py"), "--day", day],
+                                   capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=480, env=env_zh)
+                (snap / "zhihu-run.log").write_text((p.stdout or "") + "\n" + (p.stderr or ""), encoding="utf-8")
+                print(f"[fetch_zhihu] rc={p.returncode} secs={int((dt.datetime.now()-started_zh).total_seconds())}")
+            except Exception as e:
+                (snap / "zhihu-run.log").write_text(f"ERROR {type(e).__name__}: {e}", encoding="utf-8")
+                print("[fetch_zhihu] ERROR", e)
         else:
-            print("[fetch_xhs] reuse", xhs_json)
+            print("[fetch_zhihu] reuse", zhihu_json)
+
+    # 5.7) B站评论区提问（可选：bili_comments_enabled=true 且本机 ego 浏览器已登录B站；失败只降级）
+    if CFG.get("bili_comments_enabled"):
+        bili_c_json = snap / "bili-comments-raw.json"
+        need_bc = not args.reuse or not bili_c_json.exists()
+        if need_bc:
+            started_bc = dt.datetime.now()
+            try:
+                env_bc = os.environ.copy()
+                env_bc.update(env_extra)
+                p = subprocess.run([sys.executable, "-X", "utf8", str(Path(__file__).resolve().parent / "fetch_bili_comments.py"), "--day", day],
+                                   capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=660, env=env_bc)
+                (snap / "bili-comments-run.log").write_text((p.stdout or "") + "\n" + (p.stderr or ""), encoding="utf-8")
+                print(f"[fetch_bili_comments] rc={p.returncode} secs={int((dt.datetime.now()-started_bc).total_seconds())}")
+            except Exception as e:
+                (snap / "bili-comments-run.log").write_text(f"ERROR {type(e).__name__}: {e}", encoding="utf-8")
+                print("[fetch_bili_comments] ERROR", e)
+        else:
+            print("[fetch_bili_comments] reuse", bili_c_json)
 
     # 6) daily-raw.md
     lines = [f"# 每日选题雷达·原始信号 {day}", ""]
@@ -285,6 +323,40 @@ def main():
                 lines.append(f"- 今天小红书没抓到：{'; '.join((xd.get('errors') or [])[:2]) or '未知原因'}")
         else:
             lines.append("- 未取得 xhs-raw.json。")
+    if CFG.get("zhihu_enabled") or (snap / "zhihu-questions-raw.json").exists():
+        lines.append("")
+        lines.append("## 7. 知乎提问（搜索页问题链接，ego 浏览器）")
+        zhp = snap / "zhihu-questions-raw.json"
+        if zhp.exists():
+            try:
+                zd = json.loads(zhp.read_text(encoding="utf-8"))
+            except Exception:
+                zd = {}
+            if zd.get("ok"):
+                lines.append(f"- {len(zd.get('keywords_done') or [])}/{len(zd.get('keywords') or [])} 个关键词 · 去重问题 {zd.get('questions_total', 0)} 个，取前 {len(zd.get('questions') or [])} 条")
+                for i, q in enumerate((zd.get("questions") or [])[:10], 1):
+                    lines.append(f"- {i}. {q['title'][:80]}（赞同 {q.get('votes', 0)}，跨 {len(q.get('keywords') or [])} 个关键词）{q.get('url', '')}")
+            else:
+                lines.append(f"- 今天知乎没抓到：{'; '.join((zd.get('errors') or [])[:2]) or '未知原因'}")
+        else:
+            lines.append("- 未取得 zhihu-questions-raw.json。")
+    if CFG.get("bili_comments_enabled") or (snap / "bili-comments-raw.json").exists():
+        lines.append("")
+        lines.append("## 8. B站评论区提问（AI 教程视频评论，ego 浏览器）")
+        bcp = snap / "bili-comments-raw.json"
+        if bcp.exists():
+            try:
+                bd = json.loads(bcp.read_text(encoding="utf-8"))
+            except Exception:
+                bd = {}
+            if bd.get("ok"):
+                lines.append(f"- {len(bd.get('keywords_done') or [])}/{len(bd.get('keywords') or [])} 个关键词 · {bd.get('videos_total', 0)} 个视频 · {bd.get('comments_total', 0)} 条评论 → 筛出 {len(bd.get('questions') or [])} 条提问")
+                for i, q in enumerate((bd.get("questions") or [])[:10], 1):
+                    lines.append(f"- {i}. {q['text'][:90]}（赞 {q.get('like', 0)}，来自《{(q.get('video_title') or '')[:26]}》）")
+            else:
+                lines.append(f"- 今天B站评论没抓到：{'; '.join((bd.get('errors') or [])[:2]) or '未知原因'}")
+        else:
+            lines.append("- 未取得 bili-comments-raw.json。")
     (snap / "daily-raw.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("SNAP", snap)
     print("files", [p.name for p in snap.iterdir() if p.is_file()])

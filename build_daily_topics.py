@@ -27,7 +27,8 @@ AI_RE = re.compile(
     r"AI|人工智能|大模型|模型|Agent|智能体|DeepSeek|Claude|OpenAI|Anthropic|GPT|Sora|Seedance|可灵|即梦|"
     r"算力|芯片|Token|token|机器人|短剧|视频生成|生成式|Grok|Gemini|维普|勒索病毒|生成率", re.I)
 
-CAT = {"ai": "AI/科技", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu": "知乎", "bilibili": "B站热门", "ai_video": "AI视频", "x": "X/推特"}
+CAT = {"ai": "AI/科技", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu_questions": "知乎提问",
+       "bili_comments": "B站评论", "zhihu": "知乎", "bilibili": "B站热门", "ai_video": "AI视频", "x": "X/推特"}
 
 
 def fmt_count(n):
@@ -234,6 +235,20 @@ def main():
             xhs_raw = json.loads(xhs_path.read_text(encoding="utf-8"))
         except Exception as e:
             print("xhs-raw 读取失败:", e)
+    zhihu_q_path = BASE / "原始快照" / day / "zhihu-questions-raw.json"
+    zhihu_q_raw = {}
+    if zhihu_q_path.exists():
+        try:
+            zhihu_q_raw = json.loads(zhihu_q_path.read_text(encoding="utf-8"))
+        except Exception as e:
+            print("zhihu-questions-raw 读取失败:", e)
+    bili_c_path = BASE / "原始快照" / day / "bili-comments-raw.json"
+    bili_c_raw = {}
+    if bili_c_path.exists():
+        try:
+            bili_c_raw = json.loads(bili_c_path.read_text(encoding="utf-8"))
+        except Exception as e:
+            print("bili-comments-raw 读取失败:", e)
 
     # 1) 收集所有 AI/科技相关条目（按用户要求：今日头条不进清单也不参与聚类）
     raw = []
@@ -458,6 +473,60 @@ def main():
             "note": "今天小红书没抓到（可能浏览器未登录/被验证/空间被占用），详见页面顶部数据源自检；每天自动重试。",
             "items": [{"title": "今天小红书没抓到（已计入源自检）", "link": "https://www.xiaohongshu.com/", "heat": "", "angle": "", "tag": "小红书提问", "placeholder": True}],
         }
+    # 7.5) 知乎提问：AI 相关问题（ego 浏览器登录态搜索）
+    zhihu_q_items = []
+    for q in (zhihu_q_raw.get("questions") or [])[:20]:
+        title = re.sub(r"\s+", " ", q.get("title") or "").strip()
+        if not title:
+            continue
+        votes = int(q.get("votes") or 0)
+        nkw = len(q.get("keywords") or [])
+        heat = "知乎搜索" + (f" · 赞同 {votes}" if votes else "") + (f" · 跨 {nkw} 个关键词" if nkw > 1 else "")
+        zhihu_q_items.append({"title": title, "link": q.get("url", ""), "heat": heat, "angle": "", "tag": "知乎提问"})
+    zhihu_q_section = None
+    if zhihu_q_items:
+        zhihu_q_section = {
+            "id": "zhihu_questions",
+            "title": "知乎 · 小白都在问（AI 相关问题）",
+            "note": f"用 {len(zhihu_q_raw.get('keywords') or [])} 个 AI 关键词在知乎搜索（ego 浏览器登录态）：去重 {zhihu_q_raw.get('questions_total', 0)} 个问题，"
+                    f"按“命中关键词数 + 赞同数”取前 {len(zhihu_q_items)} 条。问题是大家找答案的需求线索、不是事实；点标题回原问题核实。",
+            "items": zhihu_q_items,
+        }
+    elif zhihu_q_path.exists():
+        zhihu_q_section = {
+            "id": "zhihu_questions",
+            "title": "知乎 · 小白都在问（AI 相关问题）",
+            "note": "今天知乎没抓到（可能浏览器未登录/被验证/空间被占用），详见页面顶部数据源自检；每天自动重试。",
+            "items": [{"title": "今天知乎提问没抓到（已计入源自检）", "link": "https://www.zhihu.com/", "heat": "", "angle": "", "tag": "知乎提问", "placeholder": True}],
+        }
+    # 7.6) B站评论区提问：AI 教程视频评论里的提问（ego 浏览器登录态）
+    bili_c_questions = bili_c_raw.get("questions") or []
+    bili_c_items = []
+    for q in bili_c_questions[:20]:
+        text = re.sub(r"\s+", " ", q.get("text") or "").strip()
+        if not text:
+            continue
+        title = text if len(text) <= 80 else text[:80].rstrip() + "…"
+        like = int(q.get("like") or 0)
+        heat = "B站评论" + (f" · 赞 {like}" if like else "") + f" · 来自《{(q.get('video_title') or '')[:24]}》"
+        bili_c_items.append({"title": title, "link": q.get("video_url", ""), "heat": heat, "angle": "", "tag": "评论提问"})
+    bili_c_section = None
+    if bili_c_items:
+        bili_c_section = {
+            "id": "bili_comments",
+            "title": "B站 · 小白都在问（AI 视频评论里的提问）",
+            "note": f"B站搜了 {len(bili_c_raw.get('keywords_done') or [])}/{len(bili_c_raw.get('keywords') or [])} 个 AI 关键词，打开 {bili_c_raw.get('videos_total', 0)} 个视频，"
+                    f"读 {bili_c_raw.get('comments_total', 0)} 条评论（含回复）→ 筛出 {len(bili_c_questions)} 条提问，取前 {len(bili_c_items)} 条。"
+                    f"评论是用户原话、不是事实；点标题回视频页核实。",
+            "items": bili_c_items,
+        }
+    elif bili_c_path.exists():
+        bili_c_section = {
+            "id": "bili_comments",
+            "title": "B站 · 小白都在问（AI 视频评论里的提问）",
+            "note": "今天B站评论没抓到（可能浏览器未登录/被验证/空间被占用），详见页面顶部数据源自检；每天自动重试。",
+            "items": [{"title": "今天B站评论没抓到（已计入源自检）", "link": "https://www.bilibili.com/", "heat": "", "angle": "", "tag": "评论提问", "placeholder": True}],
+        }
     total_hits = sum(len(v) for k, v in secs.items() if k != "今日头条")
     sections = [
         {"id": "ai", "title": "AI / 科技 / 内容热题（按热度自动排序，全部列出）", "note": "同一事件合并为一条，热度里保留各平台排名；条目标题与链接取热度最高的来源。今日头条已按要求去掉，不参与。你从里面选，不由 Bot 替你定。", "items": ai_items},
@@ -466,6 +535,10 @@ def main():
         sections.append(q_section)
     if xhs_section:
         sections.append(xhs_section)
+    if zhihu_q_section:
+        sections.append(zhihu_q_section)
+    if bili_c_section:
+        sections.append(bili_c_section)
     sections.append(zhihu)
     if bili_hot_section:
         sections.append(bili_hot_section)
@@ -480,6 +553,10 @@ def main():
         parts.append(f"搜索下拉词 {q_raw.get('sources_ok', 0)} 平台合并去重 {q_raw.get('merged', 0)} 条取前 {q_match_count}")
     if xhs_questions:
         parts.append(f"小红书 {xhs_raw.get('notes_total', 0)} 篇笔记 {xhs_raw.get('comments_total', 0)} 条评论里筛出 {len(xhs_questions)} 条提问")
+    if zhihu_q_items:
+        parts.append(f"知乎 {zhihu_q_raw.get('questions_total', 0)} 个问题里取前 {len(zhihu_q_items)} 条")
+    if bili_c_questions:
+        parts.append(f"B站 {bili_c_raw.get('videos_total', 0)} 个视频 {bili_c_raw.get('comments_total', 0)} 条评论里筛出 {len(bili_c_questions)} 条提问")
     if x_items:
         parts.append(f"X/推特 {len(x_items)} 条热帖")
     doc = {
@@ -496,12 +573,19 @@ def main():
             "questions_total_suggestions": q_raw.get("total_suggestions", 0), "questions_merged": q_raw.get("merged", 0),
             "xhs_json": str(xhs_path) if xhs_path.exists() else "", "xhs_notes": xhs_raw.get("notes_total", 0),
             "xhs_comments": xhs_raw.get("comments_total", 0), "xhs_questions": len(xhs_questions),
+            "zhihu_questions_json": str(zhihu_q_path) if zhihu_q_path.exists() else "",
+            "zhihu_questions": len(zhihu_q_items), "zhihu_questions_total": zhihu_q_raw.get("questions_total", 0),
+            "bili_comments_json": str(bili_c_path) if bili_c_path.exists() else "",
+            "bili_videos": bili_c_raw.get("videos_total", 0), "bili_comments": bili_c_raw.get("comments_total", 0),
+            "bili_questions": len(bili_c_questions),
             "x_json": str(x_path) if x_path.exists() else "", "x_items": len(x_items),
         },
     }
     out = Path(args.out) if args.out else (BASE / f"topics-{day}.json")
     out.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
-    print("WROTE", out, "AI", len(ai_items), "questions", q_match_count, "xhs_questions", len(xhs_items), "zhihu", len(zhihu["items"]), "bilibili", bili_match_count, "bili_hotwords", len(bili["items"]), "x", len(x_items))
+    print("WROTE", out, "AI", len(ai_items), "questions", q_match_count, "xhs_questions", len(xhs_items),
+          "zhihu_questions", len(zhihu_q_items), "bili_comments", len(bili_c_items),
+          "zhihu", len(zhihu["items"]), "bilibili", bili_match_count, "bili_hotwords", len(bili["items"]), "x", len(x_items))
     for i, it in enumerate(ai_items[:10], 1):
         print(f"{i}. {it['title'][:60]} | {it['heat'][:90]}")
 

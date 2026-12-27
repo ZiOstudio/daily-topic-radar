@@ -13,6 +13,7 @@
 - **NewsNow**：https://github.com/ourongxing/newsnow —— TrendRadar 的热榜数据来自 NewsNow 的公开聚合接口，一并致谢。
 - **FxEmbed / FxTwitter API**：`https://api.fxtwitter.com/2/status/<id>`，用于核对 X 单帖的点赞、转发、浏览、作者与时间；文档见 https://docs.fxembed.com/api/introduction 。本仓库不包含其代码。
 - **哔哩哔哩热门榜公开接口**：`https://api.bilibili.com/x/web-interface/popular`，用于获取 B站热门视频的标题、UP主、播放、点赞与 BV 号链接；免登录、只读公开数据，数据版权归哔哩哔哩及原作者所有。
+- **ego (lite) 浏览器**：https://github.com/citrolabs/ego-lite —— 可选的“小白都在问”登录态来源（小红书、知乎、B站评论）通过 `ego-browser` 驱动用户自己的 ego 浏览器完成；本仓库不打包其程序，也不包含账号信息。页面数据版权归原平台及原作者所有，只作本地选题参考，不绕过验证/登录墙。
 - **Muse-xkit 的搜索腿**：会用到 Startpage、Tavily、Keenable、Exa 等公开搜索服务，由 muse-xkit 自身调用，本仓库不直接调用。
 - **PyYAML**：https://pyyaml.org/ —— 本仓库自己唯一用到的第三方 Python 库（读/写 TrendRadar 的 YAML 配置）。MIT。
 
@@ -20,4 +21,4 @@
 
 ## 免责声明
 
-热榜标题、推文文本、B站视频标题都是第三方内容，只是线索、不构成事实；引用或发布前请点原链接核实。本工具不提供 AI 写稿、发布或推送服务。
+热榜标题、推文文本、B站视频标题、知乎问题标题、小红书/知乎/B站评论都是第三方内容（评论是用户原话），只是线索、不构成事实；引用或发布前请点原链接核实，评论版权归原作者所有。本工具不提供 AI 写稿、发布或推送服务。

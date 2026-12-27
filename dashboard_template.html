@@ -51,6 +51,12 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px;border-top:1px solid 
 .health-strip{cursor:pointer}.health-detail{display:none;list-style:none;margin:8px 0 2px;padding:8px 0 0;border-top:1px dashed rgba(0,0,0,.12);font-size:12.5px;color:var(--ink)}.health-detail li{padding:3px 0}.health-detail li.warn{color:var(--warm);font-weight:600}.health-more{margin-left:8px;font-size:12px;opacity:.75}.health-strip.open .health-detail{display:block}
 .title-row{display:flex;align-items:flex-start;gap:8px}.title-row .title{flex:1;min-width:0}
 .copy-btn{flex:0 0 auto;border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:8px;padding:2px 9px;font-size:12px;cursor:pointer;margin-top:3px;opacity:.85}.copy-btn:hover{color:var(--accent);border-color:var(--accent);opacity:1}
+.adopt-btn{flex:0 0 auto;border:1px solid #eab54a;background:#ffe9b8;color:#8a5600;border-radius:8px;padding:2px 11px;font-size:12px;font-weight:700;cursor:pointer;margin-top:3px;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
+.adopt-btn:hover{background:#ffdd94;border-color:#dfa42b}
+.adopt-btn.on{background:#16a34a;border-color:#16a34a;color:#fff}
+.adopt-btn.on:hover{background:#15803d;border-color:#15803d}
+.adopt-btn:disabled{opacity:.65;cursor:wait}
+.adopt-time{flex:0 0 auto;font-size:11.5px;color:var(--ok);margin-top:7px;white-space:nowrap}
 .tool-btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;padding:8px 14px;font-size:13px;cursor:pointer;white-space:nowrap}.tool-btn:hover{border-color:var(--accent);color:var(--accent)}
 .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:#142033;color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:all .2s;z-index:99}.toast.show{opacity:.95;transform:translateX(-50%) translateY(0)}
 </style></head><body>
@@ -243,7 +249,68 @@ function copyText(text, okMsg){
     navigator.clipboard.writeText(text).then(function(){ showToast(okMsg); }, fallback);
   } else { fallback(); }
 }
+let ADOPTED = {};
+function fmtLocal(iso){
+  const d = new Date(iso);
+  if (!isFinite(d.getTime())) return '';
+  function p(n){ return (n < 10 ? '0' : '') + n; }
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function fmtAgo(iso){
+  const t = new Date(iso).getTime();
+  if (!isFinite(t)) return '';
+  const s = Math.max(0, Math.floor((Date.now() - t) / 1000));
+  if (s < 60) return '刚刚采纳';
+  if (s < 3600) return Math.floor(s / 60) + ' 分钟前采纳';
+  if (s < 86400) return Math.floor(s / 3600) + ' 小时前采纳';
+  return Math.floor(s / 86400) + ' 天前采纳';
+}
+function applyAdopted(){
+  document.querySelectorAll('.adopt-btn').forEach(function(btn){
+    const k = btn.getAttribute('data-key');
+    const info = ADOPTED[k];
+    btn.classList.toggle('on', !!info);
+    btn.setAttribute('aria-pressed', info ? 'true' : 'false');
+    const row = btn.closest('.title-row');
+    const tm = row ? row.querySelector('.adopt-time') : null;
+    if (tm) {
+      if (info) { tm.textContent = fmtAgo(info.adoptedAt); tm.title = '采纳于 ' + fmtLocal(info.adoptedAt); }
+      else { tm.textContent = ''; tm.removeAttribute('title'); }
+    }
+  });
+}
+async function loadAdopted(){
+  try {
+    const res = await fetch('/api/adopted', { cache: 'no-store' });
+    if (!res.ok) throw new Error('http');
+    const data = await res.json();
+    ADOPTED = data.items || {};
+  } catch(e) { ADOPTED = {}; }
+  applyAdopted();
+}
+async function toggleAdopted(btn){
+  const key = btn.getAttribute('data-key');
+  const want = !ADOPTED[key];
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/adopted', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: key, adopted: want, title: btn.getAttribute('data-title') || '', section: btn.getAttribute('data-section') || '' })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || 'http');
+    if (want) { ADOPTED[key] = { adoptedAt: data.adoptedAt }; showToast('已标记为已采纳'); }
+    else { delete ADOPTED[key]; showToast('已取消采纳'); }
+    applyAdopted();
+  } catch(e) {
+    showToast('保存失败：请确认每日选题雷达服务在运行（双击桌面小鲸鱼图标）');
+  } finally {
+    btn.disabled = false;
+  }
+}
 document.addEventListener('click', function(e){
+  const adopt = e.target.closest ? e.target.closest('.adopt-btn') : null;
+  if (adopt) { toggleAdopted(adopt); return; }
   const btn = e.target.closest ? e.target.closest('.copy-btn') : null;
   if (!btn) return;
   const li = btn.closest('.item');
@@ -279,7 +346,9 @@ async function checkHealth(){
 }
 setInterval(checkUpdate, 30000);
 setInterval(checkHealth, 30000);
-document.addEventListener('visibilitychange', function(){ if (!document.hidden) { checkUpdate(); checkHealth(); } });
+setInterval(applyAdopted, 60000);
+document.addEventListener('visibilitychange', function(){ if (!document.hidden) { checkUpdate(); checkHealth(); loadAdopted(); } });
 checkUpdate();
 checkHealth();
+loadAdopted();
 </script></body></html>

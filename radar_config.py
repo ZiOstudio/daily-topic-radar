@@ -34,6 +34,20 @@ DEFAULTS = {
     "xhs_max_comments": 15,
     "xhs_space_id": 2,
     "xhs_profile_hint": "EDGE",
+    # 可选：知乎提问（需要本机 ego 浏览器已登录知乎；依赖 ego-browser CLI）
+    "zhihu_enabled": False,
+    "zhihu_keywords": [],
+    "zhihu_max_items": 20,
+    "zhihu_space_id": 2,
+    "zhihu_profile_hint": "EDGE",
+    # 可选：B站评论区提问（需要本机 ego 浏览器已登录B站；依赖 ego-browser CLI）
+    "bili_comments_enabled": False,
+    "bili_comment_keywords": [],
+    "bili_videos_per_keyword": 2,
+    "bili_comments_pages": 1,
+    "bili_max_comments_per_video": 40,
+    "bili_space_id": 2,
+    "bili_profile_hint": "EDGE",
 }
 
 

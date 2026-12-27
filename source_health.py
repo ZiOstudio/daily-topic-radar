@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""[INPUT] 原始快照/<日期>/ 的 trendradar-*.txt、intel-radar.json、x-raw.json；FxEmbed 实时探测；本地页面服务
+"""[INPUT] 原始快照/<日期>/ 的 trendradar-*.txt、intel-radar.json、x-raw.json、questions-raw.json、xhs-raw.json、zhihu-questions-raw.json、bili-comments-raw.json；FxEmbed 实时探测；本地页面服务
 [OUTPUT] 每日选题雷达/health-latest.json（各数据源是否正常）；控制台 [OK]/[FAIL] 与 ALERT 行
 [POS] 每日选题雷达的“源自检”：哪个上游/API 失效就在页头和聊天里点名，不假装全部正常
 [PROTOCOL] 变更时更新此头部，然后检查 AGENTS.md；只读检查，不改原始数据
@@ -155,6 +155,36 @@ def check_xhs(day, snap):
     return False, f"没抓到：{errs[0] if errs else '未知原因'}"
 
 
+def check_zhihu(day, snap):
+    p = snap / "zhihu-questions-raw.json"
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except Exception as e:
+        return False, f"JSON 解析失败: {e}"
+    if d.get("blocked"):
+        return False, "触发知乎验证/登录墙，本轮已停止"
+    if d.get("ok"):
+        return True, (f"关键词 {len(d.get('keywords_done') or [])}/{len(d.get('keywords') or [])} · "
+                      f"去重问题 {d.get('questions_total', 0)} 个 → 取前 {len(d.get('questions') or [])} 条")
+    errs = d.get("errors") or []
+    return False, f"没抓到：{errs[0] if errs else '未知原因'}"
+
+
+def check_bili_comments(day, snap):
+    p = snap / "bili-comments-raw.json"
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except Exception as e:
+        return False, f"JSON 解析失败: {e}"
+    if d.get("blocked"):
+        return False, "触发B站验证/登录墙，本轮已停止"
+    if d.get("ok"):
+        return True, (f"关键词 {len(d.get('keywords_done') or [])}/{len(d.get('keywords') or [])} · 视频 {d.get('videos_total', 0)} 个 · "
+                      f"评论 {d.get('comments_total', 0)} 条 → 提问 {len(d.get('questions') or [])} 条")
+    errs = d.get("errors") or []
+    return False, f"没抓到：{errs[0] if errs else '未知原因'}"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default=dt.datetime.now().strftime("%Y-%m-%d"))
@@ -176,6 +206,10 @@ def main():
     add("questions", "搜索下拉词（小白都在问：百度 / B站 / 抖音）", lambda: check_questions(day, snap))
     if (snap / "xhs-raw.json").exists():
         add("xhs", "小红书·小白都在问（ego 浏览器）", lambda: check_xhs(day, snap))
+    if (snap / "zhihu-questions-raw.json").exists():
+        add("zhihu_questions", "知乎提问（ego 浏览器）", lambda: check_zhihu(day, snap))
+    if (snap / "bili-comments-raw.json").exists():
+        add("bili_comments", "B站评论区提问（ego 浏览器）", lambda: check_bili_comments(day, snap))
     add("muse-xkit", "muse-xkit（X 搜帖）", lambda: check_x(day, snap))
     add("fxembed", "FxEmbed（X 单帖接口）", check_fxembed)
     add("page", "本地页面服务", check_page)

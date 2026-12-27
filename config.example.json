@@ -19,5 +19,17 @@
   "xhs_notes_per_keyword": 2,
   "xhs_max_comments": 15,
   "xhs_space_id": 2,
-  "xhs_profile_hint": "EDGE"
+  "xhs_profile_hint": "EDGE",
+  "zhihu_enabled": false,
+  "zhihu_keywords": ["AI怎么用", "零基础学AI", "AI工具推荐", "AI做PPT", "AI副业", "DeepSeek怎么用"],
+  "zhihu_max_items": 20,
+  "zhihu_space_id": 2,
+  "zhihu_profile_hint": "EDGE",
+  "bili_comments_enabled": false,
+  "bili_comment_keywords": ["AI怎么用", "零基础学AI", "AI工具推荐", "AI做PPT", "AI副业", "DeepSeek怎么用"],
+  "bili_videos_per_keyword": 2,
+  "bili_comments_pages": 1,
+  "bili_max_comments_per_video": 40,
+  "bili_space_id": 2,
+  "bili_profile_hint": "EDGE"
 }

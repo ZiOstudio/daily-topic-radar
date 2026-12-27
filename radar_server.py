@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""[INPUT] 配置（radar_config.py）里的 data_dir/port；数据目录下的 index.html、topics-*.json 与 health-latest.json
-[OUTPUT] 本机 http://127.0.0.1:<port>/ 只读页面服务；/api/version 给页面轮询自动刷新；/api/health 返回数据源自检
-[POS] 桌面快捷方式调起的本地服务；只监听 127.0.0.1、不修改数据；端口被占用时自动换下一个可用端口
+"""[INPUT] 配置（radar_config.py）里的 data_dir/port；数据目录下的 index.html、topics-*.json、health-latest.json 与 adopted.json（已采纳记录）
+[OUTPUT] 本机 http://127.0.0.1:<port>/ 页面服务：/api/version 给页面轮询自动刷新；/api/health 返回数据源自检；GET/POST /api/adopted 读写“已采纳”标记（adopted.json）
+[POS] 桌面快捷方式调起的本地服务；只监听 127.0.0.1、只改数据目录下的 adopted.json（记录采纳时间）；端口被占用时自动换下一个可用端口
 [PROTOCOL] 变更时更新此头部，然后检查 AGENTS.md
 """
 from __future__ import annotations
@@ -21,6 +21,22 @@ BASE = Path(CFG["data_dir"])
 HOST = "127.0.0.1"
 PREFERRED_PORT = int(CFG.get("port", 8765))
 NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+ADOPTED_PATH = BASE / "adopted.json"
+_ADOPT_LOCK = threading.Lock()
+
+
+def load_adopted():
+    try:
+        d = json.loads(ADOPTED_PATH.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_adopted(d):
+    tmp = ADOPTED_PATH.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, ADOPTED_PATH)
 
 
 def build_version():
@@ -61,7 +77,47 @@ class Handler(SimpleHTTPRequestHandler):
                 body = b'{"overall":"unknown","failed":[],"checks":[]}'
             self._send_json(200, body)
             return
+        if path == "/api/adopted":
+            with _ADOPT_LOCK:
+                data = load_adopted()
+            self._send_json(200, json.dumps({"items": data}, ensure_ascii=False).encode("utf-8"))
+            return
         super().do_GET()
+
+    def do_POST(self):
+        path = self.path.split("?", 1)[0]
+        if path != "/api/adopted":
+            self._send_json(404, b'{"error":"not found"}')
+            return
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            payload = json.loads((self.rfile.read(n) if n > 0 else b"{}").decode("utf-8") or "{}")
+        except Exception:
+            self._send_json(400, b'{"error":"invalid json"}')
+            return
+        key = str(payload.get("key") or "").strip()
+        if not key or len(key) > 64 or any(c not in "0123456789abcdef" for c in key):
+            self._send_json(400, b'{"error":"invalid key"}')
+            return
+        want = bool(payload.get("adopted"))
+        with _ADOPT_LOCK:
+            data = load_adopted()
+            if want:
+                data[key] = {
+                    "adoptedAt": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+                    "title": str(payload.get("title") or "")[:160],
+                    "section": str(payload.get("section") or "")[:40],
+                }
+            else:
+                data.pop(key, None)
+            try:
+                save_adopted(data)
+            except Exception as e:
+                self._send_json(500, json.dumps({"error": str(e)[:120]}, ensure_ascii=False).encode("utf-8"))
+                return
+        body = json.dumps({"ok": True, "key": key, "adopted": want,
+                           "adoptedAt": data[key]["adoptedAt"] if want else None}, ensure_ascii=False).encode("utf-8")
+        self._send_json(200, body)
 
     def log_message(self, fmt, *args):
         try:
@@ -105,7 +161,8 @@ def main():
         webbrowser.open(url_of(PREFERRED_PORT))
         return
     url = url_of(port)
-    threading.Timer(0.6, lambda: webbrowser.open(url)).start()
+    if os.environ.get("RADAR_NO_OPEN") != "1":
+        threading.Timer(0.6, lambda: webbrowser.open(url)).start()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

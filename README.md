@@ -6,7 +6,7 @@
   <img alt="api key" src="https://img.shields.io/badge/API%20Key-不需要-brightgreen">
 </p>
 
-把 10 个中文热榜、B站热门、AI 垂类源、百度/B站/抖音搜索下拉词、**小红书 AI 帖评论里的提问**（可选，需本机登录）和 X/推特热帖每天自动抓一遍，在本机生成一页按热度排好的完整选题清单。
+把 10 个中文热榜、B站热门、AI 垂类源、百度/B站/抖音搜索下拉词、**小红书 AI 帖评论里的提问、知乎 AI 相关问题、B站 AI 教程视频评论里的提问**（这三个可选，需本机 ego 浏览器登录）和 X/推特热帖每天自动抓一遍，在本机生成一页按热度排好的完整选题清单。
 
 **免费、不需要任何 API Key、数据只存在自己电脑；不替你挑题，只把清单、热度和原链接列出来，你自己选。**
 
@@ -19,11 +19,14 @@
 
 ## 它有什么
 
-- **一份完整清单**：AI/科技/内容热题按跨平台热度自动合并排序；**小白都在问**（百度/B站/抖音搜索下拉词聚合）、知乎 Top10、B站热门视频（热门榜 Top50 里筛 AI/科技相关）、B站 AI 热搜词、X/推特热帖分板块列出来，不截断、不替你砍成一条。
+- **一份完整清单**：AI/科技/内容热题按跨平台热度自动合并排序；**小白都在问**（百度/B站/抖音搜索下拉词聚合）、**小红书 · 小白都在问**、**知乎 · 小白都在问**、**B站 · 小白都在问**（三个可选的登录态来源）、知乎 Top10、B站热门视频（热门榜 Top50 里筛 AI/科技相关）、B站 AI 热搜词、X/推特热帖分板块列出来，不截断、不替你砍成一条。
 - **小白都在问**：52 个固定场景种子词（入门 / 办公 / 图片视频 / 副业变现 / 学业 / 求职 / 编程 Agent / 11 个工具名）+ **每天自动从高分下拉词里新增最多 5 个新种子**（存量上限 30），去查百度 / B站 / 抖音的搜索下拉框；今天 57 个种子拿到 1,635 条原始词、合并去重 1,195 条，按“出现平台数 + 跨种子词数 + 下拉排名”取前 25 条——从“大家正在问什么”反推视频选题。
 - **小红书 · 小白都在问**（可选，需本机 ego 浏览器登录小红书并开启 `xhs_enabled`）：用 6 个 AI 关键词在小红书搜索，按真人点击步进去点开 12 篇笔记、读 142 条评论，筛出 24 条真实提问（例：“国内怎么注册”“水印怎么去掉”“生成的 PPT 插图可控吗”），加 4 条问题式帖子标题和 69 个“大家都在搜”。走本机登录态、不直连深链、遇验证即停。
+- **知乎 · 小白都在问**（可选，需本机 ego 浏览器登录知乎并开启 `zhihu_enabled`）：用 6 个 AI 关键词搜索知乎，去重拿到 47 个问题，按“命中关键词数 + 赞同数”取前 20 条（例：“如何自学人工智能？”“作为小白，怎样才能真正学会使用AI工具？”）。不是知乎下拉词，是搜索页里的真实问题链接。
+- **B站 · 小白都在问**（可选，需本机 ego 浏览器登录B站并开启 `bili_comments_enabled`）：用 6 个 AI 关键词搜 B站，打开 12 个 AI 教程视频，用页面登录态读 467 条评论（含回复），筛出 20 条提问（例：“千问豆包这种算什么，也算agent吗”“Qoder不充会员的话能一直用吗？”）。
+- **“已采纳”标记**：小白在问这一族（下拉词 / 小红书 / 知乎 / B站评论）每条带一个“已采纳”按钮，默认暖黄色；点一下变绿并把采纳时间记在本机 `data/adopted.json`，旁边显示“刚刚采纳 / 3 分钟前采纳 / 2 小时前采纳”，每天重新生成清单也不会丢；再点一次取消采纳。
 - **本地网页**：搜索框、板块筛选、近 7 天热门聚合（上榜天数 + 累计热度）与 Top8 条形图；周一、周日默认打开周榜；每 30 秒检查更新，每天 08:30 后自动刷新。
-- **数据源自检**：基础 7 项检查（TrendRadar / intel-radar / B站热门榜 / 搜索下拉词 / muse-xkit / FxEmbed / 本地页面服务）+ 开了小红书后多 1 项（共 8 项）。哪项失效，页面顶部橙色条直接点名，每天早报也会提醒。
+- **数据源自检**：基础 7 项检查（TrendRadar / intel-radar / B站热门榜 / 搜索下拉词 / muse-xkit / FxEmbed / 本地页面服务）+ 开了小红书 / 知乎 / B站评论后每多一项（全开共 10 项）。哪项失效，页面顶部橙色条直接点名，每天早报也会提醒。
 - **复制方便**：每条有“复制”按钮（标题 + 原链接）；“复制当天清单”一键把整天清单复制成 Markdown，方便丢给 AI 或存档。
 - **零手工**：一条命令跑完采集 → 整理清单 → 自检 → 渲染页面；Windows 安装器自动建每日计划任务和桌面像素小鲸鱼图标。
 
@@ -36,12 +39,46 @@
 | [sansan0/TrendRadar](https://github.com/sansan0/TrendRadar) | 百度热搜、华尔街见闻、澎湃新闻、B站热搜、财联社热门、凤凰网、贴吧、微博、抖音、知乎共 10 个热榜（已去掉今日头条） | GPL-3.0 | 主力；安装时从上游下载，不打包进本仓库 |
 | [garycaogan/gary-intel-radar](https://github.com/garycaogan/gary-intel-radar) | AI / AI 视频垂类源（B站搜索与热门、GitHub、Hugging Face、HN、量子位、Product Hunt）与 B站 AI 热搜词，免费源模式 | MIT | 只用免费源、不配任何 Key、不调用模型 |
 | [哔哩哔哩热门榜](https://www.bilibili.com/popular) | B站热门榜 Top 50 里筛 AI / 科技相关视频，带 UP主、播放、点赞、原视频链接 | 公开接口（免登录） | 只列 AI/科技相关，避免掺入娱乐八卦 |
-| 百度 / B站 / 抖音 搜索下拉词 | 52 个固定 AI 场景种子词（每天自动 +5 个新种子）在三个平台的下拉搜索建议，合并去重后按跨平台/跨种子/下拉排名排序 | 公开接口（免登录） | 代表“小白都在问”板块；知乎建议接口 403，未接入 |
+| 百度 / B站 / 抖音 搜索下拉词 | 52 个固定 AI 场景种子词（每天自动 +5 个新种子）在三个平台的下拉搜索建议，合并去重后按跨平台/跨种子/下拉排名排序 | 公开接口（免登录） | 代表“小白都在问”板块；知乎下拉建议接口 403，未用（知乎提问另走 EGO 搜索页） |
 | 小红书（可选） | 自己账号登录的 ego 浏览器：搜 AI 关键词 → 卡片真实点击进笔记 → 读评论区 → 筛出评论里的提问、问题式帖子标题、大家都在搜 | 本人登录态；不使用签名/绕过风控 | 代表“小红书·小白都在问”板块；默认关闭，需 `xhs_enabled=true` + ego-browser + 已登录小红书 |
+| 知乎（可选） | 自己账号登录的 ego 浏览器：打开知乎搜索页 → 读问题链接、标题、赞同数 → 按命中关键词数与赞同数排序 | 本人登录态 | 代表“知乎 · 小白都在问”板块；默认关闭，需 `zhihu_enabled=true` + ego-browser + 已登录知乎 |
+| B站评论（可选） | 自己账号登录的 ego 浏览器：搜 AI 关键词 → 打开 AI 教程视频页 → 用页面登录态读评论区接口（含回复）→ 筛出评论里的提问 | 本人登录态 | 代表“B站 · 小白都在问”板块；默认关闭，需 `bili_comments_enabled=true` + ego-browser + 已登录B站 |
 | [Jonnyhlkw/muse-xkit](https://github.com/Jonnyhlkw/muse-xkit) + [FxEmbed](https://docs.fxembed.com/api/introduction) | X/推特：muse-xkit 搜索找帖，FxEmbed 公开接口核对点赞/转发/浏览 | MIT / 公开 API | 不需要 API Key、不登录 X；只留近 7 天，按“点赞 + 3×转发”排序 |
 | 本仓库（我们写的整理层） | 跨平台合并去重、热度排序、近 7 天聚合、网页、源自检、安装器 | MIT | 见本文件与 [THIRD_PARTY.md](THIRD_PARTY.md) |
 
 > 热榜标题只是线索，不是已核实事实；写之前先点原链接核实。
+
+## 哪些功能需要 Edge 浏览器登录，哪些不用
+
+> 这里说的“Edge 浏览器”，指的是 **EGO 浏览器**（内置自动化 SDK 的 Chromium，通过 `ego-browser` 驱动）里用你 Edge 的登录态打开的那个空间；本机它叫 `EDGE` 空间（id=2），知乎、小红书、B站都登录在里面。
+
+**一句话：热榜、热门榜、搜索下拉词和 X 走免登录公开接口；评论区与问答里的“小白在问什么”走 EGO 浏览器，用你 Edge 里已经登录的账号。**
+
+### 一、需要用 Edge 登录态的功能（可选，默认关闭）
+
+| 功能 / 板块 | 登录态怎么用 | 配置开关 | 前提 |
+|---|---|---|---|
+| 小红书 · 小白都在问 | EGO 浏览器搜 AI 关键词 → 真实点开笔记 → 读评论 → 筛提问 | `xhs_enabled` | 本机装了 `ego-browser`，并在空间里登录了小红书 |
+| 知乎 · 小白都在问 | EGO 浏览器打开知乎搜索页 → 读问题链接、赞同数 | `zhihu_enabled` | 本机装了 `ego-browser`，并在空间里登录了知乎 |
+| B站 · 小白都在问（评论区） | EGO 浏览器搜 AI 关键词 → 打开 AI 视频页 → 带登录态读评论与回复 | `bili_comments_enabled` | 本机装了 `ego-browser`，并在空间里登录了B站 |
+| 遇到验证 / 登录墙 | 脚本停下并在源自检里标橙（不绕验证、不代填密码、不代发布，必要时由你本人在浏览器里处理） | — | 你自己登录一遍再重跑即可 |
+
+- 作者本机（Windows）的这三项都开了：EGO 浏览器的 `EDGE` 空间（id=2，profile 名 `EDGE`）里已登录知乎、小红书、B站。
+- 换电脑 / 换账号：先在 EGO 浏览器里登录好这三个站，再把空间 id 或 profile 名填进 `config.json`（`xhs_space_id` / `zhihu_space_id` / `bili_space_id` 或对应的 `*_profile_hint`），并把三个开关设成 `true`。
+- 没装 `ego-browser` 或不想用登录态也没关系：这三个开关保持 `false`，其余板块照常工作；自检项数会自动少几项。
+
+### 二、不需要登录的功能（公开接口 / 本机文件）
+
+| 板块 / 能力 | 来源 | 需要登录吗 |
+|---|---|---|
+| AI / 科技热题 | TrendRadar 的 10 个中文热榜 | 否 |
+| AI 垂类源 / B站 AI 热搜词 | intel-radar 免费源 | 否 |
+| B站热门视频 | B站热门榜公开接口（Top 50 里筛 AI/科技） | 否 |
+| 小白都在问（下拉词） | 百度 / B站 / 抖音公开搜索下拉词 | 否 |
+| X / 推特热帖 | muse-xkit 搜索 + FxEmbed 公开接口（部分网络需代理） | 否，不登录 X |
+| 本地网页 / 数据源自检 / 已采纳 | 本机文件与 `radar_server.py`（只监听 `127.0.0.1`） | 否 |
+
+> EGO 浏览器不止用于这三个板块：按作者的使用规则，网页搜索、看原文、登录后页面、要真人点击的任务也优先走它；纯公开 API 的 JSON 直接走 HTTP 更快更稳。EGO 浏览器见 [citrolabs/ego-lite](https://github.com/citrolabs/ego-lite)。
 
 ## 一键安装
 
@@ -95,12 +132,13 @@ git -c http.proxy=http://127.0.0.1:7897 -c https.proxy=http://127.0.0.1:7897 clo
 ## 装完之后每天怎么用
 
 - **看清单**：双击桌面“每日选题雷达”→ 浏览器打开 `http://127.0.0.1:8765/`。
-  - “今天 / 某日选题”看当天完整清单，旧日期可切换；“近 7 天热门”看过去一周累计热度，可按“全部 / AI科技 / 小白在问 / 知乎 / B站热门 / AI视频 / X推特”筛。
+  - “今天 / 某日选题”看当天完整清单，旧日期可切换；“近 7 天热门”看过去一周累计热度，可按“全部 / AI科技 / 小白在问 / 小红书提问 / 知乎提问 / B站评论提问 / 知乎 / B站热门 / AI视频 / X推特”筛。
+  - 小白在问一族每条有“已采纳”按钮（暖黄 → 绿色），点一下记录采纳时间并显示“几分钟前 / 几小时前采纳”；再点一次取消。记录存在 `data/adopted.json`，每天重新生成页面不会丢。
   - 也可以直接用链接参数：`http://127.0.0.1:8765/#daily`、`http://127.0.0.1:8765/#weekly`。
 - **每天自动更新**：Windows 安装器会建计划任务 `DailyTopicRadar`，每天 08:30 调 `run-daily.cmd`（采集 → 整理 → 自检 → 渲染），跑完页面自动刷新。删除：`schtasks /Delete /TN DailyTopicRadar /F`。
   - 想在聊天里每天收到早报？这一步交给你的 Agent 做即可：让它每天读 `data/topics-YYYY-MM-DD.json` 的 `sections` 并在对话里列出前 10 条。
 - **手动补跑**：`"<数据目录>\run-daily.cmd"`；只看不采：`python run_pipeline.py --skip-collect`。
-- **源自检**：页面顶部“数据源自检”绿色=全部正常，橙色=哪项挂了并点名；点一下可展开 7 项明细（也可看 `data/health-latest.json`）。
+- **源自检**：页面顶部“数据源自检”绿色=全部正常，橙色=哪项挂了并点名；点一下可展开明细（默认 7 项，开了三个登录态来源后最多 10 项；也可看 `data/health-latest.json`）。
 
 ## 配置（config.json）
 
@@ -116,6 +154,10 @@ git -c http.proxy=http://127.0.0.1:7897 -c https.proxy=http://127.0.0.1:7897 clo
 | `question_seeds` | 可选：替换“小白都在问”的 52 个固定种子词（入门 / 办公 / 图片视频 / 变现 / 学业 / 编程 Agent / 工具名）；每天自动新增的新种子另存在 `data/question-auto-seeds.json`，最多 30 个 |
 | `xhs_enabled` / `xhs_keywords` / `xhs_notes_per_keyword` / `xhs_max_comments` | 可选：开启小红书评论提取（默认 `false`）。需要本机已装 ego-browser 并在对应空间登录小红书；关键词默认 6 个、每个关键词点开 2 篇笔记、每篇取前 15 条评论 |
 | `xhs_space_id` / `xhs_profile_hint` | 可选：小红书登录所在的 ego 空间 id（本机是 2）或 profile 名（默认 `EDGE`） |
+| `zhihu_enabled` / `zhihu_keywords` / `zhihu_max_items` | 可选：开启知乎提问（默认 `false`）。需要本机已装 ego-browser 并在对应空间登录知乎；关键词默认 6 个、最多列 20 条 |
+| `zhihu_space_id` / `zhihu_profile_hint` | 可选：知乎登录所在的 ego 空间 id（本机是 2）或 profile 名（默认 `EDGE`） |
+| `bili_comments_enabled` / `bili_comment_keywords` / `bili_videos_per_keyword` / `bili_comments_pages` / `bili_max_comments_per_video` | 可选：开启 B站评论区提问（默认 `false`）。需要本机已装 ego-browser 并在对应空间登录B站；关键词默认 6 个、每个关键词打开 2 个视频、每视频取前 40 条评论/回复 |
+| `bili_space_id` / `bili_profile_hint` | 可选：B站登录所在的 ego 空间 id（本机是 2）或 profile 名（默认 `EDGE`） |
 | `mirror_dir` | 可选：把生成好的 `index.html` 另复制一份到别的目录 |
 
 ## 目录结构
@@ -126,18 +168,20 @@ daily-topic-radar/
 ├─ install.py 生成的（默认在 ~/daily-topic-radar/）
 │  ├─ config.json                     本机配置
 │  ├─ tools/                          TrendRadar / intel-radar / muse-xkit（安装时下载）
-│  └─ data/                           topics-日.json、weekly-日.json、index.html、health-latest.json、原始快照/、logs/
+│  └─ data/                           topics-日.json、weekly-日.json、index.html、health-latest.json、adopted.json、原始快照/、logs/
 ├─ radar_config.py                    统一配置层
 ├─ run_daily_radar.py                 采集：TrendRadar + intel-radar + X + B站
 ├─ fetch_x.py                         X/推特：muse-xkit 搜帖 + FxEmbed 核对
 ├─ fetch_channels.py                  B站热门榜：Top 50 热门视频（整理时筛 AI/科技相关）
 ├─ fetch_questions.py                 搜索下拉词：百度 / B站 / 抖音对 52 个 AI 场景种子词的建议词 → 小白都在问
 ├─ fetch_xhs_questions.py             小红书·小白都在问（可选）：ego 浏览器搜 AI 关键词→点开笔记→读评论→筛提问
+├─ fetch_zhihu_questions.py           知乎 · 小白都在问（可选）：ego 浏览器打开知乎搜索页→读问题链接与赞同数
+├─ fetch_bili_comments.py             B站 · 小白都在问（可选）：ego 浏览器搜 AI 关键词→打开视频→读评论→筛提问
 ├─ build_daily_topics.py              生成当天清单（合并去重 + 热度排序）
-├─ source_health.py                   数据源自检（7 项）
+├─ source_health.py                   数据源自检（基础 7 项 + 可选登录态源最多 3 项）
 ├─ render_dashboard.py                渲染 index.html / 日 md / 周榜 JSON
 ├─ dashboard_template.html            页面模板
-├─ radar_server.py                    本地只读网页服务 + /api/version + /api/health
+├─ radar_server.py                    本地网页服务 + /api/version + /api/health + /api/adopted（读写已采纳）
 ├─ configure_trendradar.py            把 TrendRadar 调成“只抓本地文件、不推送不调模型”，并去掉今日头条
 ├─ run_pipeline.py                    一条命令跑完整流程 + 写日志
 └─ assets/                            像素小鲸鱼图标与截图
@@ -146,8 +190,10 @@ daily-topic-radar/
 ## 常见问题
 
 - **小红书评论能抓吗？安全吗？** 能，但要提前在本机 ego 浏览器的一个空间里登录好小红书，并把它对应的 `xhs_profile_hint`（如 `EDGE`）或 `xhs_space_id` 填进 config、`xhs_enabled` 设为 `true`。脚本走真实搜索 → 卡片点击 → 读评论区（不直连深链、不绕验证），任何一步触发验证/登录墙就停止并在自检里标橙。抓的是公开可见的笔记与评论，只做本地选题参考，评论版权归原作者；如果账号或环境不方便，就保持默认关闭，只用免登录的“小白都在问”下拉词板块。
-- **“小白都在问”是怎么来的？** 52 个固定种子词（入门 9 / 办公职场 7 / 图片视频 10 / 变现自媒体 6 / 学业 4 / 编程 Agent 5 / 工具名 11）+ 每天自动从“三平台都出现、够短、够热”的下拉词里挑最多 5 个新种子（存量上限 30，保存在 `data/question-auto-seeds.json`）；分别查百度、B站、抖音公开搜索下拉词，合并去重后按“出现平台数 + 跨种子词数 + 下拉排名”取前 25 条；点标题跳百度搜索结果。今天 57 个种子 → 1,635 条原始词 → 1,195 条去重 → 前 25 条入清单，约 27 秒。可在 config.json 的 `question_seeds` 换成自己的固定种子；自动新增的种子不会把热门问题挤出榜单。它是需求线索不是事实。知乎搜索建议接口 403、小红书和微信搜一搜需要登录，暂未接入。
-- **要填 API Key 吗？** 不用。TrendRadar、intel-radar 免费源、B站热门榜公开接口、百度/B站/抖音搜索下拉词、muse-xkit、FxEmbed 全部免 Key；免费模式没有 AI 点评。
+- **知乎提问、B站评论也要登录吗？** 要，和上面一样走本机 ego 浏览器已登录的 `EDGE` 空间：知乎是打开搜索页读问题链接与赞同数，B站是搜 AI 关键词后打开 AI 教程视频、带着页面登录态读评论区接口（含回复）。分别用 `zhihu_enabled`、`bili_comments_enabled` 开启；默认关闭。触发验证/登录墙会自动停并在自检里标橙；未登录时保持关闭即可，其他板块不受影响。
+- **“已采纳”存在哪？** 只存在本机数据目录的 `adopted.json`（含条目 key、采纳时间、标题、板块），不联网、不上传。每条采用“板块 + 标题”哈希做 key，所以第二天清单重新生成后同一个题目的采纳状态和“多久之前采纳”还在；点第二次可取消。页面由 `radar_server.py` 提供时才能保存（离线双击 `index.html` 打开会提示保存失败）。
+- **“小白都在问”是怎么来的？** 52 个固定种子词（入门 9 / 办公职场 7 / 图片视频 10 / 变现自媒体 6 / 学业 4 / 编程 Agent 5 / 工具名 11）+ 每天自动从“三平台都出现、够短、够热”的下拉词里挑最多 5 个新种子（存量上限 30，保存在 `data/question-auto-seeds.json`）；分别查百度、B站、抖音公开搜索下拉词，合并去重后按“出现平台数 + 跨种子词数 + 下拉排名”取前 25 条；点标题跳百度搜索结果。今天 57 个种子 → 1,635 条原始词 → 1,195 条去重 → 前 25 条入清单，约 27 秒。可在 config.json 的 `question_seeds` 换成自己的固定种子；自动新增的种子不会把热门问题挤出榜单。它是需求线索不是事实。（这一板块只用公开下拉词接口；知乎建议接口 403、小红书和微信建议接口需要登录，未接入——但知乎/小红书/微信的登录态内容另走上方三个 EGO 源。）
+- **要填 API Key 吗？** 不用。TrendRadar、intel-radar 免费源、B站热门榜公开接口、百度/B站/抖音搜索下拉词、muse-xkit、FxEmbed 全部免 Key；EGO 登录态来源也不需要 API Key，只需要你本机已登录的浏览器。免费模式没有 AI 点评。
 - **为什么 X 板块今天没有帖子？** X 源靠 muse-xkit 的搜索腿，偶尔会搜不到；页面自检条会标橙点名，第二天会自动重试。网络受限时安装加 `--proxy`，或在 config.json 里填 `proxy`。
 - **为什么没有今日头条和抖音？** 今日头条按要求去掉了（不抓也不列）；抖音免登录只开放 50 条总热榜、基本筛不出 AI 话题，搜索接口要登录，所以没有接入。
 - **B站板块怎么筛的？** 抓 B站热门榜 Top 50，标题或简介命中 AI/科技关键词的才留在板块里（今天命中 6 条）；B站 AI 热搜词单独一块。
@@ -164,6 +210,7 @@ daily-topic-radar/
 - **[FxEmbed / FxTwitter](https://docs.fxembed.com/api/introduction)** —— 免登录、免 Key 的公开 JSON 接口，用来核对 X 单帖的点赞、转发、浏览与作者。
 - **[ourongxing/newsnow](https://github.com/ourongxing/newsnow)** —— TrendRadar 的热榜数据来自 NewsNow 的公开聚合接口，一并感谢这个上游。
 - **[哔哩哔哩](https://www.bilibili.com/popular)** —— 公开的热门榜接口，让我们能拿到 B站 热门视频的 UP主、播放与点赞。
+- **[ego (lite)](https://github.com/citrolabs/ego-lite)** —— 让 Agent 复用我们已登录的浏览器空间，小红书、知乎、B站评论区的“小白在问什么”才抓得到。
 - **百度、哔哩哔哩、抖音的公开搜索下拉词接口** —— “小白都在问”板块靠它们把“大家正在搜什么”聚出来，一并感谢。
 - **[PyYAML](https://pyyaml.org/)** —— 我们这层的唯一第三方 Python 依赖；以及所有上游项目依赖的 [Python](https://www.python.org/) 生态。
 

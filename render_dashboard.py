@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import datetime as dt
+import hashlib
 import html
 import json
 import re
@@ -18,7 +19,10 @@ from radar_config import CFG
 
 BASE = Path(CFG["data_dir"])
 MIRROR_DIR = (CFG.get("mirror_dir") or "").strip()
-CAT = {"ai": "AI/科技", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu": "知乎", "bilibili": "B站热门", "ai_video": "AI视频", "x": "X/推特"}
+CAT = {"ai": "AI/科技", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu_questions": "知乎提问",
+       "bili_comments": "B站评论", "zhihu": "知乎", "bilibili": "B站热门", "ai_video": "AI视频", "x": "X/推特"}
+# 哪些板块的选题带“已采纳”按钮（小白在问什么这一族）
+ADOPT_SECTIONS = {"questions", "xhs_questions", "zhihu_questions", "bili_comments"}
 
 
 def load_health():
@@ -248,6 +252,7 @@ def render_html(docs, weekly):
     for di, d in enumerate(docs):
         secs = []
         for sec in d.get("sections", []):
+            sid = sec.get("id", "")
             items = []
             for i, it in enumerate(sec.get("items", []), 1):
                 title = esc(it.get("title", ""))
@@ -259,9 +264,18 @@ def render_html(docs, weekly):
                 if it.get("tag"):
                     tags.append(f'<span class="pill tag">{esc(it["tag"])}</span>')
                 angle = f'<div class="angle">可写切口：{esc(it["angle"])}</div>' if it.get("angle") else ""
+                adopt_html = ""
+                if sid in ADOPT_SECTIONS and not it.get("placeholder"):
+                    akey = hashlib.sha1((sid + "|" + (it.get("title") or "")).encode("utf-8")).hexdigest()[:16]
+                    adopt_html = (
+                        f'<button class="adopt-btn" type="button" data-key="{akey}" data-section="{esc(sid)}" '
+                        f'data-title="{esc((it.get("title") or "")[:120])}" aria-pressed="false" '
+                        f'title="点一下标记为已采纳；再点一次取消">已采纳</button>'
+                        f'<span class="adopt-time" data-key="{akey}"></span>'
+                    )
                 items.append(
                     f'<li class="item"><div class="num">{i}</div><div class="body">'
-                    f'<div class="title-row"><div class="title">{title_html}</div><button class="copy-btn" type="button" title="复制标题和链接">复制</button></div>'
+                    f'<div class="title-row"><div class="title">{title_html}</div>{adopt_html}<button class="copy-btn" type="button" title="复制标题和链接">复制</button></div>'
                     f'<div class="meta">{"".join(tags)}</div>{angle}</div></li>'
                 )
             note = f'<p class="sec-note">{esc(sec["note"])}</p>' if sec.get("note") else ""
@@ -301,8 +315,10 @@ def render_html(docs, weekly):
     # 顶部概览卡
     total_daily = counts[latest["date"]]
     ai_count = len((latest.get("sections") or [{}])[0].get("items", []))
-    sec_labels = {"ai": "AI / 科技热题", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu": "知乎 Top10", "bilibili": "B站热门", "ai_video": "B站热搜词", "x": "X / 推特"}
-    sec_short = {"ai": "AI科技", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu": "知乎", "bilibili": "B站热门", "ai_video": "B站热搜", "x": "X推特"}
+    sec_labels = {"ai": "AI / 科技热题", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu_questions": "知乎提问",
+                  "bili_comments": "B站评论提问", "zhihu": "知乎 Top10", "bilibili": "B站热门", "ai_video": "B站热搜词", "x": "X / 推特"}
+    sec_short = {"ai": "AI科技", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu_questions": "知乎提问",
+                 "bili_comments": "B站评论", "zhihu": "知乎", "bilibili": "B站热门", "ai_video": "B站热搜", "x": "X推特"}
     latest_secs = [s for s in latest.get("sections", []) if s.get("id")]
     plat_sub = " · ".join(sec_short.get(s.get("id"), s.get("title", "")) for s in latest_secs)
     stat_cards = (
