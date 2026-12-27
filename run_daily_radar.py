@@ -1,0 +1,189 @@
+# -*- coding: utf-8 -*-
+"""[INPUT] 配置（radar_config.py：tools 目录里的 TrendRadar / intel-radar / muse-xkit + 可选 FxEmbed）、当天日期
+[OUTPUT] 数据目录 原始快照\\<日期>\\ 下的原始热榜、intel JSON、x-raw.json、日志与 daily-raw.md
+[POS] 每日选题雷达只做“采集+整理原始信号”；选题筛选/写文件由主 Bot 按当日快照完成
+[PROTOCOL] 变更时更新本头部，然后检查 AGENTS.md；路径一律从 radar_config 取，不写死本机
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from radar_config import CFG, proxy_env, trendradar_python  # noqa: E402
+
+PY = Path(sys.executable)
+TREND = Path(CFG["trendradar_dir"])
+TREND_PY = Path(trendradar_python())
+INTEL = Path(CFG["intel_radar_dir"])
+INTEL_DATA = INTEL / "data"
+DESKTOP = Path(CFG["data_dir"])
+AI_RE = re.compile(r"AI|人工智能|大模型|模型|Agent|智能体|DeepSeek|Claude|OpenAI|Anthropic|GPT|Sora|Seedance|可灵|即梦|算力|芯片|Token|token|机器人|短剧|视频生成|生成式|数据标注|Grok|Gemini", re.I)
+
+
+def run(cmd, cwd, env_extra, log_name, snap_dir, timeout):
+    env = os.environ.copy()
+    env.update(env_extra)
+    started = dt.datetime.now()
+    log_path = snap_dir / log_name
+    try:
+        p = subprocess.run(cmd, cwd=str(cwd), env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        out = (p.stdout or "") + "\n" + (p.stderr or "")
+        log_path.write_text(out, encoding="utf-8")
+        print(f"[{log_name}] rc={p.returncode} secs={int((dt.datetime.now()-started).total_seconds())}")
+        return p.returncode, out
+    except subprocess.TimeoutExpired as e:
+        out = f"TIMEOUT after {timeout}s\n" + str(e)[:500]
+        log_path.write_text(out, encoding="utf-8")
+        print(f"[{log_name}] TIMEOUT")
+        return 124, out
+    except Exception as e:
+        out = f"ERROR {type(e).__name__}: {e}"
+        log_path.write_text(out, encoding="utf-8")
+        print(f"[{log_name}] ERROR {e}")
+        return 1, out
+
+
+def latest_file(folder: Path, pattern: str):
+    files = sorted(folder.glob(pattern), key=lambda p: p.stat().st_mtime, reverse=True)
+    return files[0] if files else None
+
+
+def parse_trend_txt(txt: str):
+    sections = {}
+    cur = None
+    for line in txt.splitlines():
+        m = re.match(r"^([\w\-]+)\s+\|\s+(.+)$", line.strip())
+        if m and "http" not in line:
+            cur = (m.group(1), m.group(2))
+            sections.setdefault(cur, [])
+            continue
+        if cur and re.match(r"^\d+\.\s+", line.strip()):
+            sections[cur].append(line.strip())
+    return sections
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--day", default=dt.datetime.now().strftime("%Y-%m-%d"))
+    ap.add_argument("--reuse", action="store_true", help="复用今天已经跑出的源文件，不重新联网采集")
+    args = ap.parse_args()
+    day = args.day
+    snap = DESKTOP / "原始快照" / day
+    snap.mkdir(parents=True, exist_ok=True)
+    env_extra = {"PYTHONIOENCODING": "utf-8"}
+    env_extra.update(proxy_env())
+
+    # 1) TrendRadar
+    trend_txt = latest_file(TREND / "output" / "txt" / day, "*.txt")
+    trend_html = latest_file(TREND / "output" / "html" / day, "*.html")
+    need_trend = not args.reuse or trend_txt is None
+    if need_trend:
+        rc, _ = run([str(TREND_PY), "-X", "utf8", "-m", "trendradar"], TREND, env_extra, "trendradar.log", snap, 420)
+        trend_txt = latest_file(TREND / "output" / "txt" / day, "*.txt")
+        trend_html = latest_file(TREND / "output" / "html" / day, "*.html")
+    else:
+        print("[trendradar] reuse", trend_txt)
+    if trend_txt:
+        shutil.copy2(trend_txt, snap / ("trendradar-" + trend_txt.stem + ".txt"))
+    if trend_html:
+        shutil.copy2(trend_html, snap / ("trendradar-" + trend_html.stem + ".html"))
+
+    # 2) intel-radar（免费源、不调模型；TikHub/LLM 未配置）
+    intel_json = INTEL_DATA / "site" / "data" / f"{day}.json"
+    need_intel = not args.reuse or not intel_json.exists()
+    if need_intel:
+        env_extra2 = dict(env_extra)
+        env_extra2["RADAR_DATA_DIR"] = str(INTEL_DATA)
+        cmd = [str(PY), "-X", "utf8", "-m", "radar", "run", "--only",
+               "bili_hot,bili_search,bili_popular,github_trending,hn,hf,news", "--skip-llm"]
+        run(cmd, INTEL, env_extra2, "intel-radar.log", snap, 420)
+        intel_json = INTEL_DATA / "site" / "data" / f"{day}.json"
+    else:
+        print("[intel-radar] reuse", intel_json)
+    if intel_json.exists():
+        shutil.copy2(intel_json, snap / "intel-radar.json")
+
+    # 3) X/推特（muse-xkit 搜帖 + FxEmbed 核对；失效只降级，不阻塞主流程）
+    x_json = snap / "x-raw.json"
+    need_x = not args.reuse or not x_json.exists()
+    if need_x:
+        started_x = dt.datetime.now()
+        try:
+            p = subprocess.run([sys.executable, "-X", "utf8", str(Path(__file__).resolve().parent / "fetch_x.py"), "--day", day],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=480)
+            (snap / "x-fetch.log").write_text((p.stdout or "") + "\n" + (p.stderr or ""), encoding="utf-8")
+            print(f"[fetch_x] rc={p.returncode} secs={int((dt.datetime.now()-started_x).total_seconds())}")
+        except Exception as e:
+            (snap / "x-fetch.log").write_text(f"ERROR {type(e).__name__}: {e}", encoding="utf-8")
+            print("[fetch_x] ERROR", e)
+    else:
+        print("[fetch_x] reuse", x_json)
+
+    # 4) daily-raw.md
+    lines = [f"# 每日选题雷达·原始信号 {day}", ""]
+    lines.append(f"生成时间：{dt.datetime.now():%Y-%m-%d %H:%M}（北京时间）")
+    lines.append("说明：以下只是雷达采集的标题/热词，不等于事实，写前先点原链接核实。")
+    lines.append("")
+    lines.append("## 1. TrendRadar（今日头条/知乎/微博/抖音/B站等 11 平台）")
+    if trend_txt:
+        txt = Path(trend_txt).read_text(encoding="utf-8", errors="replace")
+        secs = parse_trend_txt(txt)
+        total = sum(len(v) for v in secs.values())
+        lines.append(f"- 快照：`{Path('trendradar-' + trend_txt.stem + '.txt').as_posix()}`；TXT 含各平台榜单标题（全量），HTML 是带关键词/版式的报告。")
+        lines.append(f"- 本次 TXT 中的榜单标题数（共 {total} 条）：" + "；".join(f"{name} {len(items)}" for (pid, name), items in secs.items()))
+        lines.append("")
+        lines.append("### 与 AI / 科技 / 内容赛道相关的命中（自动摘录，去重前）")
+        seen = set()
+        for (pid, name), items in secs.items():
+            for it in items:
+                clean = re.sub(r"\s*\[(MOBILE:)?URL:.*?\]\s*$", "", it)
+                if AI_RE.search(clean) and clean not in seen:
+                    seen.add(clean)
+                    # 去掉排名数字，保留平台
+                    body = re.sub(r"^\d+\.\s*", "", clean)
+                    lines.append(f"- [{name}] {body}")
+        lines.append("")
+    else:
+        lines.append("- 未取得 TrendRadar 文本快照（检查趋势日志）。")
+        lines.append("")
+
+    lines.append("## 2. intel-radar（免费源，AI/AI视频垂直探测；未配 TikHub/LLM）")
+    if intel_json.exists():
+        d = json.loads(Path(intel_json).read_text(encoding="utf-8"))
+        st = d.get("stats", {})
+        lines.append(f"- 原始条目：{st.get('items')}；来源分布：{json.dumps(st.get('by_source', {}), ensure_ascii=False)}")
+        lines.append("- 本机免费模式没有模型归类，headline/video/x/tools 为空是正常的；以下为 B 站热搜词，可当题材信号。")
+        for hw in (d.get("sections", {}).get("hotwords") or []):
+            lines.append(f"- [B站热搜#{hw.get('rank')}] {hw.get('word')} — {hw.get('url')}")
+        lines.append("- JSON 副本：`intel-radar.json`")
+    else:
+        lines.append("- 未取得 intel-radar JSON（检查 intel-radar.log）。")
+    lines.append("")
+    lines.append("## 3. X / 推特（muse-xkit 搜索 + FxEmbed 核对；第三方文字只是线索，不是事实）")
+    if x_json.exists():
+        try:
+            xd = json.loads(x_json.read_text(encoding="utf-8"))
+        except Exception:
+            xd = {}
+        if xd.get("items"):
+            lines.append(f"- 搜到 {len(xd['items'])} 条（关键词 {xd.get('queries_ok', 0)}/{len(xd.get('queries') or [])} 成功；FxEmbed 核对 {xd.get('fxembed', {}).get('ok', 0)} 成功）；按点赞+转发排序，只留近 {xd.get('window_days', 7)} 天。")
+            for i, it in enumerate(xd["items"], 1):
+                lines.append(f"- {i}. [@{it['handle']}]({it['url']}) 赞{it['likes']} 浏览{it['views']}：{it['text'][:120]}")
+        else:
+            lines.append("- 今天没抓到 X 帖子（muse-xkit 搜索或 FxEmbed 失效，详见 x-fetch.log 与 x-raw.json）。")
+    else:
+        lines.append("- 未取得 x-raw.json。")
+    (snap / "daily-raw.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("SNAP", snap)
+    print("files", [p.name for p in snap.iterdir() if p.is_file()])
+
+
+if __name__ == "__main__":
+    main()

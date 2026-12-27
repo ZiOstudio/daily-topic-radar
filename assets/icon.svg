@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#38d6ff"/>
+      <stop offset="0.55" stop-color="#2f8bf5"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="whale" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e4f1ff"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.3" cy="0.2" r="0.9">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="6" y="6" width="244" height="244" rx="58" fill="url(#bg)"/>
+  <rect x="6" y="6" width="244" height="244" rx="58" fill="url(#glow)"/>
+  <path d="M6 190 C52 168 96 186 140 176 C180 167 214 170 250 184 L250 192 C250 224 226 250 192 250 L64 250 C30 250 6 224 6 192 Z" fill="#1e40af" opacity="0.35"/>
+  <g fill="#ffffff" opacity="0.55">
+    <circle cx="212" cy="58" r="5"/>
+    <circle cx="224" cy="78" r="3"/>
+    <circle cx="44" cy="70" r="3.6"/>
+    <circle cx="58" cy="52" r="2.4"/>
+  </g>
+  <!-- spout -->
+  <path d="M124 92 C122 74 114 62 100 54" stroke="#e0f7ff" stroke-width="7" stroke-linecap="round" fill="none"/>
+  <circle cx="96" cy="46" r="7" fill="#e0f7ff"/>
+  <circle cx="114" cy="38" r="5.5" fill="#e0f7ff"/>
+  <circle cx="80" cy="60" r="4.5" fill="#e0f7ff"/>
+  <!-- tail -->
+  <path d="M52 145 C34 136 20 122 12 104 C30 108 46 121 60 135 Z" fill="#ffffff"/>
+  <path d="M52 158 C34 168 20 186 12 204 C32 198 48 183 60 168 Z" fill="#ffffff"/>
+  <!-- body -->
+  <path d="M44 152 C44 112 82 88 130 88 C178 88 210 115 210 150 C210 178 184 194 148 194 L88 194 C60 194 44 176 44 152 Z" fill="url(#whale)"/>
+  <!-- belly -->
+  <path d="M60 174 C90 192 162 194 202 168 C194 186 174 194 148 194 L88 194 C74 194 64 186 60 174 Z" fill="#bfdbfe"/>
+  <!-- fin shadow line -->
+  <path d="M124 152 C136 162 138 176 130 186 C120 179 116 166 120 154 Z" fill="#dbeafe"/>
+  <!-- eye -->
+  <circle cx="174" cy="139" r="9.5" fill="#0b1e3a"/>
+  <circle cx="177.5" cy="135.5" r="3.2" fill="#ffffff"/>
+  <!-- cheek + smile -->
+  <ellipse cx="191" cy="152" rx="8" ry="5" fill="#fb7185" opacity="0.55"/>
+  <path d="M180 158 Q190 165 199 156" stroke="#0b1e3a" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+</svg>

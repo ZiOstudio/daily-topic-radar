@@ -1,0 +1,346 @@
+# -*- coding: utf-8 -*-
+"""[INPUT] 桌面 每日选题雷达/原始快照/<日期>/ 的最新 trendradar-*.txt、intel-radar.json 与 x-raw.json（由 run_daily_radar.py / fetch_x.py 生成）
+[OUTPUT] 桌面 每日选题雷达/topics-<日期>.json —— 完整每日选题清单（AI/科技热题按热度自动排序 + 今日头条 Top10 + 知乎 Top10 + B站 AI热词 + X/推特热帖）
+[POS] 每日选题自动整理器：代替人工从原始热榜里一条条抄；主 Bot 可直接用它，再视情况补切口
+[PROTOCOL] 变更时更新本头部，然后检查 AGENTS.md；只读原始快照，不改原始数据
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import html
+import json
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from radar_config import CFG  # noqa: E402
+from render_dashboard import anchor_key, heat_score, norm, sim  # noqa: E402
+
+BASE = Path(CFG["data_dir"])
+TREND_FALLBACK = Path(CFG["trendradar_dir"]) / "output" / "txt"
+
+AI_RE = re.compile(
+    r"AI|人工智能|大模型|模型|Agent|智能体|DeepSeek|Claude|OpenAI|Anthropic|GPT|Sora|Seedance|可灵|即梦|"
+    r"算力|芯片|Token|token|机器人|短剧|视频生成|生成式|Grok|Gemini|维普|勒索病毒|生成率", re.I)
+
+CAT = {"ai": "AI/科技", "toutiao": "今日头条", "zhihu": "知乎", "ai_video": "AI视频", "x": "X/推特"}
+ANGLES = {
+    "anthropic_books": "AI 公司为什么抢旧书？数据授权、版权与“销毁”到底怎么回事？写前先核 850/851 吨等数字和原始报道。",
+    "anthropic_panama": "Anthropic 最新动作是什么、对中国 AI 公司有什么影响；先看原文，别只看标题。",
+    "ai_math": "AI 攻克数学难题：专业门槛高，先找原始论文/专家解读；没有一手材料别硬写。",
+    "ai_hackers": "AI 黑客/勒索攻击连上多榜：学生、小老板能做的几件事；写前核官方通报。",
+    "weipu_detect": "AI 生成率检测忽高忽低：被误判怎么自证、怎么保留写作过程证据；不教人逃避检测。",
+    "claude_research": "从删科研数据/停用争议：普通人用 AI Agent 的三条底线——备份、只读、删改前确认；注意核实各方说法。",
+    "deepseek_harness": "我们自己每天在用的工具，最方便实测：新版改了什么、值不值得升；先看官方更新日志和实际界面。",
+    "musk_ai": "马斯克 2027 预判/买芯片合集：哪些是事实、哪些是观点？做“别被预言带跑”的理性稿。",
+    "memory_chips": "存储芯片涨价 300% 跟换电脑/手机有啥关系？适合 AI 省流局，但要读研报。",
+    "ai_capex": "AI 巨头现金流/投资回报：高门槛财经题，读原文再写，不想碰可跳过。",
+    "ai_invest": "AI 投资下半场：宏观财经题，非我们主线，可当背景不单独写。",
+    "ai_video": "AI 视频/短剧赛道：爆款套路 + 平台红线 + 普通人能用的工具；先看原视频和规则。",
+    "kejie_ai": "柯洁谈 AI 焦虑：观点/人文向，适合公众号评论，不是工具教程。",
+    "ai_year_review": "年度 AI 思想盘点：观点/年度总结，需读原文。",
+    "ai_market_review": "AI 行情/科技热词：适合年终盘点、AI 拆词局。",
+    "ai_productivity": "“AI 工作效率被严重低估”：可接职场提效，但要落到你的真实用法，不喊口号。",
+    "ai_security_jobs": "AI 安全岗位年薪近 460 万：AI 安全人才/就业方向，适合职场读者。",
+    "ai_wild": "“美国 AI 失控结婚生女”：先核到底是什么产品/新闻；可能是猎奇标题，别急着跟。",
+    "token_volume": "日均 Token 调用量 1200 万亿：数字意味着什么、口径怎么理解；适合数据解读。",
+    "ai_ethics": "AI 安全与伦理话题：结合真实案例，不做恐怖化渲染。",
+    "ai_chip_policy": "芯片法案/AI 算力政策：偏宏观国际，除非有明确切口，否则不必写。",
+}
+TAGS = {
+    "anthropic_books": "AI巨头/数据", "anthropic_panama": "AI行业", "ai_math": "AI+科学", "ai_hackers": "AI安全",
+    "weipu_detect": "学生/写作", "claude_research": "AI工具/安全", "deepseek_harness": "AI工具/我们能用",
+    "musk_ai": "AI趋势", "memory_chips": "AI省流/算账", "ai_capex": "AI商业", "ai_invest": "AI商业",
+    "ai_video": "AI视频", "kejie_ai": "观点/人文", "ai_year_review": "年度盘点", "ai_market_review": "年度盘点",
+    "ai_productivity": "AI职场", "ai_security_jobs": "AI职场", "ai_wild": "AI猎奇/待核实",
+    "token_volume": "AI数据", "ai_ethics": "AI伦理", "ai_chip_policy": "AI政策/芯片",
+}
+
+
+def daily_anchor(title):
+    """按天清单的细粒度归并：只合并同一件事，不把“AI短剧/中式志怪/AI办婚礼”揉成一条。"""
+    t = title.lower().replace(" ", "")
+    if "deepseekharness" in t:
+        return "deepseek_harness"
+    if "维普" in t and ("生成率" in t or "ai" in t):
+        return "weipu_detect"
+    if "哥德巴赫" in t and "ai" in t:
+        return "ai_math_goldbach"
+    if "终极l" in t or "终极 l" in t:
+        return "ai_math_L"
+    if "bsd" in t and "猜想" in t:
+        return "ai_math_bsd"
+    if "千禧难题" in t:
+        return "ai_math_millennium"
+    if "同一猜想" in t and ("5分钟" in t or "10小时" in t):
+        return "ai_math_proof"
+    if ("书" in t or "二手书" in t or "焚书" in t) and ("anthropic" in t or "ai公司" in t or "ai巨头" in t or "训ai" in t or "焚书" in t):
+        return "anthropic_books"
+    if "anthropic" in t and "巴拿马" in t:
+        return "anthropic_panama"
+    if ("抵制" in t or "环球时报" in t) and "anthropic" in t:
+        return "anthropic_boycott"
+    if ("claude" in t or "anthropic" in t) and ("科研" in t or "删除" in t or "停用" in t or "偷" in t or "首尔大学" in t):
+        return "claude_research"
+    if "柯洁" in t and "ai" in t:
+        return "kejie_ai"
+    if "十大ai短剧" in t or "ai短剧" in t:
+        return "ai_short_drama"
+    if "中式志怪" in t:
+        return "ai_zhiguai"
+    if "ai" in t and "婚礼" in t:
+        return "ai_wedding"
+    if "古埃及" in t and ("ai" in t or "动画" in t):
+        return "ai_egypt"
+    if "勒索" in t and ("ai" in t or "病毒" in t):
+        return "ai_ransomware"
+    if ("支付账户" in t or "第三方支付" in t or "银企" in t or "金融系统" in t) and ("ai" in t or "黑客" in t):
+        return "ai_pay_hack"
+    if "ai黑客" in t or ("黑客" in t and "ai" in t and "海关" in t):
+        return "ai_hack_customs"
+    if "存储芯片" in t:
+        return "memory_chips"
+    if "付鹏" in t or "ai投资进入下半场" in t:
+        return "ai_invest"
+    if "ai巨头" in t and ("现金流" in t or "9300" in t):
+        return "ai_capex"
+    if "token" in t and ("1200" in t or "调用量" in t):
+        return "token_volume"
+    if "马斯克" in t and ("2027" in t or "预判" in t):
+        return "musk_2027"
+    if "马斯克" in t and ("2500" in t or "芯片" in t):
+        return "musk_chips"
+    if "马斯克" in t and "失控" in t:
+        return "musk_warn"
+    if "ai" in t and "失控" in t and ("结婚" in t or "生女" in t):
+        return "ai_wild"
+    if "ai" in t and ("工作效率" in t or "效率被" in t):
+        return "ai_productivity"
+    if "ai" in t and ("安全机构" in t or "年薪" in t):
+        return "ai_security_jobs"
+    if "ai" in t and ("思想事件" in t or "文化沉沦" in t):
+        return "ai_year_review"
+    if "ai" in t and ("行情" in t or "热词" in t or "科技热词" in t):
+        return "ai_market_review"
+    if "芯片法案" in t:
+        return "ai_chip_policy"
+    if "anthropic" in t and ("禁止ai杀害" in t or "ai伦理" in t):
+        return "ai_ethics"
+    if "抵制anthropic" in t or ("更多公司" in t and "anthropic" in t):
+        return "anthropic_boycott"
+    return None
+
+
+# 细粒度 key → 现有的角度/标签 key
+SEMANTIC = {
+    "ai_math_goldbach": "ai_math", "ai_math_L": "ai_math", "ai_math_bsd": "ai_math",
+    "ai_math_millennium": "ai_math", "ai_math_proof": "ai_math",
+    "ai_short_drama": "ai_video", "ai_zhiguai": "ai_video", "ai_wedding": "ai_video", "ai_egypt": "ai_video",
+    "ai_ransomware": "ai_hackers", "ai_pay_hack": "ai_hackers", "ai_hack_customs": "ai_hackers",
+    "musk_2027": "musk_ai", "musk_chips": "musk_ai", "musk_warn": "musk_ai",
+    "anthropic_boycott": "anthropic_books", "ai_chip_policy": "ai_chip_policy",
+}
+
+
+def parse_txt(path):
+    secs = {}
+    cur = None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^([\w\-]+)\s+\|\s+(.+)$", line.strip())
+        if m and "http" not in line:
+            cur = m.group(2)
+            secs[cur] = []
+            continue
+        m2 = re.match(r"^(\d+)\.\s+(.+?)\s+\[(?:MOBILE:)?URL:(https?://[^\]]+)\]", line.strip())
+        if cur and m2:
+            title = html.unescape(m2.group(2)).strip()
+            url = html.unescape(m2.group(3)).split("]")[0].strip()
+            secs[cur].append({"rank": int(m2.group(1)), "title": title, "url": url})
+    return secs
+
+
+def latest_txt(day):
+    cand = []
+    snap = BASE / "原始快照" / day
+    if snap.exists():
+        cand += list(snap.glob("trendradar-*.txt"))
+    fb = TREND_FALLBACK / day
+    if fb.exists():
+        cand += list(fb.glob("*.txt"))
+    if not cand:
+        return None
+    return max(cand, key=lambda p: p.stat().st_mtime)
+
+
+def latest_intel(day):
+    snap = BASE / "原始快照" / day / "intel-radar.json"
+    if snap.exists():
+        return snap
+    alt = Path(CFG["intel_radar_dir"]) / "data" / "site" / "data" / f"{day}.json"
+    return alt if alt.exists() else None
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--date", default=dt.datetime.now().strftime("%Y-%m-%d"))
+    ap.add_argument("--out", default=None)
+    args = ap.parse_args()
+    day = args.date
+    txt = latest_txt(day)
+    if not txt:
+        raise SystemExit(f"找不到 {day} 的 TrendRadar TXT，先跑 run_daily_radar.py")
+    secs = parse_txt(txt)
+    intel_path = latest_intel(day)
+    intel = json.loads(intel_path.read_text(encoding="utf-8")) if intel_path else {}
+    hotwords = intel.get("sections", {}).get("hotwords", []) if intel else []
+    x_path = BASE / "原始快照" / day / "x-raw.json"
+    x_raw = {}
+    if x_path.exists():
+        try:
+            x_raw = json.loads(x_path.read_text(encoding="utf-8"))
+        except Exception as e:
+            print("X raw 读取失败:", e)
+
+    # 1) 收集所有 AI/科技相关条目
+    raw = []
+    for plat, items in secs.items():
+        for it in items:
+            if AI_RE.search(it["title"]) or daily_anchor(it["title"]):
+                raw.append({"plat": plat, **it})
+    # 2) 合并成事件簇
+    clusters = []
+    for it in raw:
+        k = daily_anchor(it["title"])
+        nt = norm(it["title"])
+        cl = None
+        if k:
+            cl = next((c for c in clusters if c["key"] == k), None)
+        if cl is None:
+            for c in clusters:
+                if c["key"] is None and k is None and sim(nt, c["norm"]) >= 0.52:
+                    cl = c
+                    break
+        if cl is None:
+            cl = {"key": k, "norm": nt, "items": [], "hotwords": []}
+            clusters.append(cl)
+        cl["items"].append(it)
+    # 3) 合并 B站热搜词
+    hw_by_anchor = {}
+    for hw in hotwords:
+        k = daily_anchor(hw["word"])
+        hw_by_anchor.setdefault(k or ("word:" + hw["word"]), []).append(hw)
+    # 把热搜词能对上的放进簇；对不上的（若有 AI 关键词）单独建
+    for hw in hotwords:
+        k = daily_anchor(hw["word"])
+        if not (k or AI_RE.search(hw["word"])):
+            continue
+        cl = next((c for c in clusters if k and c["key"] == k), None)
+        if cl is None:
+            # 没有对应簇就单独成条（都是 B站 AI 热词）
+            cl = {"key": k or ("word:" + hw["word"]), "norm": norm(hw["word"]), "items": [], "hotwords": []}
+            clusters.append(cl)
+        cl["hotwords"].append(hw)
+
+    ai_items = []
+    for cl in clusters:
+        plat_rank = []  # 每个平台取最高排名
+        seen = {}
+        for it in cl["items"]:
+            if it["plat"] not in seen or it["rank"] < seen[it["plat"]]["rank"]:
+                seen[it["plat"]] = it
+        score = sum(max(1, 56 - it["rank"]) for it in seen.values())
+        details = [f"{p} #{it['rank']}" for p, it in sorted(seen.items(), key=lambda kv: kv[1]["rank"])]
+        for hw in cl["hotwords"]:
+            score += max(1, 56 - hw["rank"])
+            details.append(f"B站热搜 #{hw['rank']}")
+        if not details:
+            continue
+        # 代表：得分最高的 TrendRadar 条目；没有就用第一个热词
+        rep = max(cl["items"], key=lambda x: (56 - x["rank"], -x["rank"])) if cl["items"] else None
+        if rep:
+            title, link, plat = rep["title"], rep["url"], rep["plat"]
+        else:
+            hw = cl["hotwords"][0]
+            title, link, plat = hw["word"], hw["url"], "bilibili 热搜"
+        key = cl["key"] or ""
+        ai_items.append({
+            "title": title, "link": link,
+            "heat": "；".join(details), "tag": TAGS.get(SEMANTIC.get(key, key), "AI/科技"),
+            "angle": ANGLES.get(SEMANTIC.get(key, key), ""),
+            "_score": score,
+        })
+    ai_items.sort(key=lambda x: x["_score"], reverse=True)
+    # 去重（同 link）
+    uniq = []
+    seen_links = set()
+    for x in ai_items:
+        if x["link"] in seen_links:
+            continue
+        seen_links.add(x["link"])
+        x.pop("_score", None)
+        uniq.append(x)
+    # 不截断：相关事件全部列出，用户自己看；只按热度排序，不替他砍掉冷门但可能有用的线索
+    ai_items = uniq
+
+    toutiao = {
+        "id": "toutiao", "title": "今日头条热榜 Top 10（全量，按排名）",
+        "note": "今日头条今天前 10 名都在这里；不筛兴趣、不替你选，自己看标题点链接。",
+        "items": [{"title": x["title"], "link": x["url"], "heat": f"今日头条 #{x['rank']}", "angle": "", "tag": ""} for x in secs.get("今日头条", [])[:10]],
+    }
+    zhihu = {
+        "id": "zhihu", "title": "知乎热题 Top 10（全量，按排名）",
+        "note": "知乎今天前 10 个问题；哪些适合你答，自己点进去看。",
+        "items": [{"title": x["title"], "link": x["url"], "heat": f"知乎 #{x['rank']}", "angle": "", "tag": ""} for x in secs.get("知乎", [])[:10]],
+    }
+    bili = {
+        "id": "ai_video", "title": "B站 AI / AI视频热搜词（intel-radar 免费源）",
+        "note": "AI 视频垂直线索；点在榜词的链接去看 B站搜索结果。",
+        "items": [{"title": h["word"], "link": h["url"], "heat": f"B站热搜 #{h['rank']}", "angle": "", "tag": "AI视频"} for h in hotwords],
+    }
+    # X / 推特热帖（muse-xkit 搜索 + FxEmbed 核对；没有就不加板块，自检页会标红）
+    x_items = []
+    for it in (x_raw.get("items") or []):
+        text = re.sub(r"\s+", " ", it.get("text") or "").strip()
+        if not text:
+            continue
+        title = text if len(text) <= 90 else text[:90].rstrip() + "…"
+        x_items.append({
+            "title": title, "link": it.get("url", ""),
+            "heat": f"X @{it.get('handle','')} · 赞 {it.get('likes', 0)} · 浏览 {it.get('views', 0)}",
+            "angle": "", "tag": "X/推特",
+        })
+    x_section = None
+    if x_items:
+        x_section = {
+            "id": "x",
+            "title": "X / 推特 AI 热帖（muse-xkit 搜索 + FxEmbed 核对，按点赞 + 3×转发排序）",
+            "note": "搜索结果是搜索索引混排，只保留近 7 天；点赞/浏览由 FxEmbed 核对（核对失败时用 muse-xkit 返回数据）。推文是第三方观点，不是事实。",
+            "items": x_items,
+        }
+    total_hits = sum(len(v) for v in secs.values())
+    sections = [
+        {"id": "ai", "title": "AI / 科技 / 内容热题（按热度自动排序，全部列出）", "note": "同一事件合并为一条，热度里保留各平台排名；条目标题与链接取热度最高的来源。你从里面选，不由 Bot 替你定。", "items": ai_items},
+        toutiao, zhihu, bili,
+    ]
+    if x_section:
+        sections.append(x_section)
+    x_note = f" + X/推特 {len(x_items)} 条热帖" if x_items else ""
+    doc = {
+        "date": day,
+        "updated": dt.datetime.now().strftime("%Y-%m-%d %H:%M（北京）自动生成"),
+        "note": f"这里只列热度和来源链接，不替你选、不写稿。原始快照：TrendRadar 11 平台 {total_hits} 条榜单标题 + intel-radar 免费源 {intel.get('stats', {}).get('items', 0)} 条{x_note}；热榜标题不是事实，写前先点链接核实。",
+        "sections": sections,
+        "source_meta": {"trendradar_txt": str(txt), "trendradar_titles": total_hits, "intel_json": str(intel_path) if intel_path else "", "intel_items": intel.get("stats", {}).get("items", 0), "x_json": str(x_path) if x_path.exists() else "", "x_items": len(x_items)},
+    }
+    out = Path(args.out) if args.out else (BASE / f"topics-{day}.json")
+    out.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+    print("WROTE", out, "AI", len(ai_items), "toutiao", len(toutiao["items"]), "zhihu", len(zhihu["items"]), "bili", len(bili["items"]), "x", len(x_items))
+    for i, it in enumerate(ai_items[:10], 1):
+        print(f"{i}. {it['title'][:60]} | {it['heat'][:90]}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,43 @@
+# 给 Agent 的安装与验收指南（daily-topic-radar）
+
+你被要求把这套“每日选题雷达”安装到用户的电脑。按下面顺序做，不要跳步，不要向用户索要任何 API Key。
+
+## 目标与边界
+
+- 目标：用户双击桌面图标就能打开本地网页，看到当天的选题清单；每天 08:30 自动更新。
+- 全程只需要：Python 3.12+、能访问 GitHub。不需要任何账号、Key、付费服务。
+- **不要**修改仓库以外的无关文件；**不要**覆盖用户已存在的数据目录（不确定就先问用户）。
+- 安装器会下载三个上游到 tools 目录：TrendRadar（GPL-3.0）、intel-radar（MIT）、muse-xkit（MIT）。
+
+## 步骤
+
+1. 读 `README.md`，确认本机 `python --version`（或 `py -3 --version`）≥ 3.12。若不够，请用户安装 Python 3.12+ 后再继续；不要擅自装 Python。
+2. 在仓库目录运行：
+
+   ```bash
+   python install.py
+   ```
+
+   - Windows 也可以双击 `install-windows.cmd`。
+   - 需要代理才能访问 GitHub 或 X 时加 `--proxy http://127.0.0.1:7897`（按用户本机实际代理填）。
+   - 只想先装不跑：加 `--no-run`。不想建桌面图标或计划任务：加 `--no-shortcut` / `--no-schedule`。
+3. 安装器会依次：下载 TrendRadar / intel-radar / muse-xkit → 给 TrendRadar 建 `.venv` 并装依赖（首次 1～3 分钟）→ 写 `config.json` → 把 TrendRadar 调成“只抓本地、不推送、不调模型” → 生成启动脚本 → 建桌面小鲸鱼快捷方式 → 建每天 08:30 计划任务 `DailyTopicRadar` → 首次采集并渲染页面 → 自动打开 `http://127.0.0.1:8765/`。
+4. 验证（必须真的跑一遍）：
+   - 运行 `python source_health.py`（要带安装器的 `RADAR_CONFIG`，或默认配置路径）：应看到 5 项 `[OK]`；有 `FAIL` 就如实告诉用户是哪一项、什么原因。
+   - 浏览器打开 `http://127.0.0.1:8765/` 应能看到当天清单、概览卡、自检条。
+   - 若 TrendRadar / intel-radar / muse-xkit 任一下载失败：检查网络/代理后重试；不要伪造数据。
+5. 向用户汇报：
+   - 装在哪（`data_dir`、`tools_dir`）、页面地址、桌面图标名“每日选题雷达”、自动更新时间（默认每天 08:30）、自检结果。
+   - 如果某项失败：点名哪项 API/来源失效，以及降级情况（例如 FxEmbed 核对失败时用 muse-xkit 数据）。
+   - 告诉用户怎么手动补跑：`"<data_dir>\run-daily.cmd"`；怎么停用计划任务：`schtasks /Delete /TN DailyTopicRadar /F`。
+
+## 用户想要“每天在聊天里收到选题早报”
+
+本工具只负责本地采集和页面。要每天在聊天里收到清单，请另外给用户设每日定时任务：每天读 `data/topics-YYYY-MM-DD.json` 的 `sections`，在聊天里列出热度前 10 条（标题 + 平台排名/热度 + 原链接），不要替用户挑题、不要写稿。
+
+## 开发/扩展约定
+
+- 路径、代理、端口一律走 `radar_config.py` 的 `CFG`，不要写死本机绝对路径。
+- 改任何脚本时保留文件头部的 `[INPUT]/[OUTPUT]/[POS]/[PROTOCOL]` 四行说明。
+- 数据源有效期检查在 `source_health.py`；新增来源请同步在这里加检查项与页面自检条。
+- 页面模板在 `dashboard_template.html`，占位符统一用 `__NAME__` 形式，由 `render_dashboard.py` 替换。

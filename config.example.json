@@ -1,0 +1,17 @@
+{
+  "data_dir": "C:\\Users\\<你>\\daily-topic-radar\\data",
+  "tools_dir": "C:\\Users\\<你>\\daily-topic-radar\\tools",
+  "trendradar_dir": "",
+  "intel_radar_dir": "",
+  "muse_xkit_dir": "",
+  "xkit_cmd": "",
+  "proxy": "",
+  "socks_proxy": "",
+  "port": 8765,
+  "mirror_dir": "",
+  "x_queries": ["AI 工具", "AI 视频", "Claude"],
+  "x_count": 10,
+  "x_window_days": 7,
+  "x_max_items": 15,
+  "x_fx_max": 16
+}

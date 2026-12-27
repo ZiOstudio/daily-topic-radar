@@ -1,0 +1,143 @@
+# -*- coding: utf-8 -*-
+"""[INPUT] 原始快照/<日期>/ 的 trendradar-*.txt、intel-radar.json、x-raw.json；FxEmbed 实时探测；本地页面服务
+[OUTPUT] 每日选题雷达/health-latest.json（各数据源是否正常）；控制台 [OK]/[FAIL] 与 ALERT 行
+[POS] 每日选题雷达的“源自检”：哪个上游/API 失效就在页头和聊天里点名，不假装全部正常
+[PROTOCOL] 变更时更新此头部，然后检查 AGENTS.md；只读检查，不改原始数据
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import re
+import time
+import urllib.request
+from pathlib import Path
+
+from radar_config import CFG  # noqa: E402
+
+BASE = Path(CFG["data_dir"])
+FX_STATUS = "https://api.fxtwitter.com/2/status/2136307682923761918"
+UA = "TopicRadarX/1.0 (local daily topic radar; read-only)"
+NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+PAGE = f"http://127.0.0.1:{int(CFG.get('port', 8765))}/api/version"
+
+
+def check_trendradar(day, snap):
+    files = sorted(snap.glob("trendradar-*.txt"), key=lambda p: p.stat().st_mtime, reverse=True)
+    if not files:
+        return False, "今天的 TrendRadar 快照不存在"
+    txt = files[0].read_text(encoding="utf-8", errors="replace")
+    plats, items, cur = 0, 0, False
+    for line in txt.splitlines():
+        s = line.strip()
+        if re.match(r"^([\w\-]+)\s+\|\s+(.+)$", s) and "http" not in s:
+            plats += 1
+            cur = True
+        elif cur and re.match(r"^\d+\.\s+", s):
+            items += 1
+    ok = plats >= 5 and items > 0
+    return ok, f"{plats} 个平台 · {items} 条榜单标题" if ok else f"输出不完整：{plats} 个平台 {items} 条"
+
+
+def check_intel(day, snap):
+    p = snap / "intel-radar.json"
+    if not p.exists():
+        return False, "今天的 intel-radar 快照不存在"
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except Exception as e:
+        return False, f"JSON 解析失败: {e}"
+    n = (d.get("stats") or {}).get("items", 0)
+    hw = len((d.get("sections") or {}).get("hotwords") or [])
+    return (n > 0), (f"{n} 条原始条目 · {hw} 个 B站热词" if n > 0 else "条目数为 0")
+
+
+def check_x(day, snap):
+    p = snap / "x-raw.json"
+    if not p.exists():
+        return False, "今天的 x-raw.json 不存在（X 采集没跑或全失败）"
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except Exception as e:
+        return False, f"JSON 解析失败: {e}"
+    n = len(d.get("items") or [])
+    qok, qn = d.get("queries_ok", 0), len(d.get("queries") or [])
+    fx = d.get("fxembed") or {}
+    if n > 0:
+        return True, f"muse-xkit 搜到 {n} 条热帖（关键词 {qok}/{qn} 成功；FxEmbed 核对 {fx.get('ok', 0)} 成功 / {fx.get('failed', 0)} 失败）"
+    err = "；".join((d.get("errors") or [])[:2])
+    return False, f"没抓到帖子（关键词 {qok}/{qn} 成功）{('：' + err) if err else ''}"
+
+
+def check_fxembed():
+    started = time.time()
+    req = urllib.request.Request(FX_STATUS, headers={"User-Agent": UA})
+    try:
+        try:
+            with urllib.request.urlopen(req, timeout=12) as r:
+                body = r.read().decode("utf-8", "replace")
+                code = r.status
+        except Exception:
+            with NO_PROXY.open(req, timeout=12) as r:
+                body = r.read().decode("utf-8", "replace")
+                code = r.status
+        d = json.loads(body)
+        ok = code == 200 and isinstance(d.get("status"), dict)
+        return ok, f"HTTP {code} · {time.time() - started:.1f}s" if ok else f"HTTP {code} 但返回里没有 status"
+    except Exception as e:
+        return False, f"{type(e).__name__}: {str(e)[:100]}"
+
+
+def check_page():
+    try:
+        with NO_PROXY.open(PAGE, timeout=2) as r:
+            if r.status == 200:
+                return True, "本地页面服务在线"
+    except Exception:
+        pass
+    return False, "本地页面服务没在跑（双击桌面启动器即可打开；不影响清单文件）"
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--date", default=dt.datetime.now().strftime("%Y-%m-%d"))
+    args = ap.parse_args()
+    day = args.date
+    snap = BASE / "原始快照" / day
+    checks = []
+
+    def add(cid, name, fn):
+        try:
+            ok, detail = fn()
+        except Exception as e:
+            ok, detail = False, f"{type(e).__name__}: {str(e)[:100]}"
+        checks.append({"id": cid, "name": name, "ok": bool(ok), "detail": detail})
+
+    add("trendradar", "TrendRadar（11 平台热榜）", lambda: check_trendradar(day, snap))
+    add("intel", "intel-radar（AI 垂类源）", lambda: check_intel(day, snap))
+    add("muse-xkit", "muse-xkit（X 搜帖）", lambda: check_x(day, snap))
+    add("fxembed", "FxEmbed（X 单帖接口）", check_fxembed)
+    add("page", "本地页面服务", check_page)
+
+    failed = [c["name"] for c in checks if not c["ok"]]
+    doc = {
+        "date": day,
+        "checked_at": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "overall": "ok" if not failed else "warn",
+        "failed": failed,
+        "checks": checks,
+    }
+    out = BASE / "health-latest.json"
+    out.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+    (snap / "health.json").write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+    for c in checks:
+        print(f"[{'OK' if c['ok'] else 'FAIL'}] {c['name']} — {c['detail']}")
+    if failed:
+        print("ALERT: 有 " + str(len(failed)) + " 项失效 — " + "、".join(failed))
+    else:
+        print("ALL OK: 5 项全部正常")
+
+
+if __name__ == "__main__":
+    main()
