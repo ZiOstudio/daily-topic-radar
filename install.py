@@ -249,7 +249,15 @@ def main():
     py = Path(sys.executable)
     pyw = py.with_name("pythonw.exe") if IS_WIN and py.with_name("pythonw.exe").exists() else py
     icons = HERE / "assets"
-    ico = icons / "icon.ico"
+    # Windows 外壳对某些盘上的 ico 读取不稳定（实测 E 盘路径不显示），把图标放到 C 盘 AppData 再引用
+    icon_home = Path(os.environ.get("LOCALAPPDATA") or (home / "AppData" / "Local")) / "daily-topic-radar"
+    icon_home.mkdir(parents=True, exist_ok=True)
+    ico = icon_home / "radar.ico"
+    try:
+        shutil.copy2(icons / "icon.ico", ico)
+    except Exception as e:
+        say("[警告] 复制图标到 AppData 失败: " + str(e))
+        ico = icons / "icon.ico"
     vbs_path = data_dir / "launch-radar.vbs"
     vbs = (
         'Set sh = CreateObject("WScript.Shell")\r\n'
