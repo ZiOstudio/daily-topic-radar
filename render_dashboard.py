@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import base64
 import datetime as dt
 import html
 import json
@@ -54,11 +55,14 @@ def render_health_strip(h):
 
 
 def favicon_uri():
-    p = Path(__file__).resolve().parent / "assets" / "icon.svg"
-    if not p.exists():
+    assets = Path(__file__).resolve().parent / "assets"
+    png = assets / "favicon.png"
+    if png.exists():
+        return "data:image/png;base64," + base64.b64encode(png.read_bytes()).decode()
+    svg = assets / "icon.svg"
+    if not svg.exists():
         return ""
-    svg = p.read_text(encoding="utf-8").strip()
-    return "data:image/svg+xml," + urllib.parse.quote(svg, safe="")
+    return "data:image/svg+xml," + urllib.parse.quote(svg.read_text(encoding="utf-8").strip(), safe="")
 
 
 def esc(x):
