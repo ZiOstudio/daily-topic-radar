@@ -252,9 +252,9 @@ def main():
     ico = icons / "icon.ico"
     vbs_path = data_dir / "launch-radar.vbs"
     vbs = (
-        'Set sh = CreateObject("WScript.Shell")\n'
-        f'sh.Environment("PROCESS")("RADAR_CONFIG") = "{config_path}"\n'
-        f'sh.Run """{pyw}"" -X utf8 ""{HERE / "radar_server.py"}""", 0, False\n'
+        'Set sh = CreateObject("WScript.Shell")\r\n'
+        f'sh.Environment("PROCESS")("RADAR_CONFIG") = "{config_path}"\r\n'
+        f'sh.Run """{pyw}"" -X utf8 ""{HERE / "radar_server.py"}""", 0, False\r\n'
     )
     vbs_path.write_text(vbs, encoding="utf-16")
     run_daily = data_dir / "run-daily.cmd"
@@ -266,10 +266,17 @@ def main():
     say(f"[启动] 已生成 {vbs_path} 与 {run_daily}")
 
     desktop = Path(os.environ.get("USERPROFILE") or home) / "Desktop"
+    default_config = home / "daily-topic-radar" / "config.json"
     if desktop.exists() and not args.no_shortcut and IS_WIN:
         lnk = desktop / "每日选题雷达.lnk"
-        ok = make_shortcut(desktop, lnk, str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "wscript.exe"),
-                           f'"{vbs_path}"', str(ico), str(data_dir), "打开每日选题雷达（双击弹出选题网页）")
+        if config_path.resolve() == default_config.resolve():
+            # 默认配置路径：快捷方式直接指向 pythonw 起服务，少一层脚本、不会弹脚本宿主错误
+            ok = make_shortcut(desktop, lnk, str(pyw), f'-X utf8 "{HERE / "radar_server.py"}"',
+                               str(ico), str(data_dir), "打开每日选题雷达（双击弹出选题网页）")
+        else:
+            # 自定义 --config 时靠 vbs 把 RADAR_CONFIG 带进服务进程
+            ok = make_shortcut(desktop, lnk, str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "wscript.exe"),
+                               f'"{vbs_path}"', str(ico), str(data_dir), "打开每日选题雷达（双击弹出选题网页）")
         say(f"[快捷方式] {'已创建 ' + str(lnk) if ok else '创建失败，可手动双击 ' + str(run_daily)}")
     elif not IS_WIN:
         say("[快捷方式] 非 Windows 跳过；手动启动: python radar_server.py")
@@ -296,10 +303,8 @@ def main():
 
     if not args.no_run and not args.no_open:
         try:
-            if IS_WIN:
-                subprocess.Popen([str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "wscript.exe"), str(vbs_path)])
-            else:
-                subprocess.Popen([str(py), "-X", "utf8", str(HERE / "radar_server.py")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.Popen([str(pyw if IS_WIN else py), "-X", "utf8", str(HERE / "radar_server.py")], env=env,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             say("  已启动本地页面服务（浏览器会自动弹出；没弹出就手动打开 http://127.0.0.1:%d/）" % args.port)
         except Exception as e:
             say("  自动打开失败（手动运行 radar_server.py）: " + str(e))
