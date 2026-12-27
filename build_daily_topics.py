@@ -27,7 +27,7 @@ AI_RE = re.compile(
     r"AI|人工智能|大模型|模型|Agent|智能体|DeepSeek|Claude|OpenAI|Anthropic|GPT|Sora|Seedance|可灵|即梦|"
     r"算力|芯片|Token|token|机器人|短剧|视频生成|生成式|Grok|Gemini|维普|勒索病毒|生成率", re.I)
 
-CAT = {"ai": "AI/科技", "questions": "小白在问", "zhihu": "知乎", "bilibili": "B站热门", "ai_video": "AI视频", "x": "X/推特"}
+CAT = {"ai": "AI/科技", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu": "知乎", "bilibili": "B站热门", "ai_video": "AI视频", "x": "X/推特"}
 
 
 def fmt_count(n):
@@ -227,6 +227,13 @@ def main():
             q_raw = json.loads(q_path.read_text(encoding="utf-8"))
         except Exception as e:
             print("questions-raw 读取失败:", e)
+    xhs_path = BASE / "原始快照" / day / "xhs-raw.json"
+    xhs_raw = {}
+    if xhs_path.exists():
+        try:
+            xhs_raw = json.loads(xhs_path.read_text(encoding="utf-8"))
+        except Exception as e:
+            print("xhs-raw 读取失败:", e)
 
     # 1) 收集所有 AI/科技相关条目（按用户要求：今日头条不进清单也不参与聚类）
     raw = []
@@ -378,7 +385,7 @@ def main():
     # 6) 小白都在问：百度 / B站 / 抖音 搜索下拉词聚合
     Q_PLAT = {"baidu": "百度", "bilibili": "B站", "douyin": "抖音"}
     q_items = []
-    for x in (q_raw.get("items") or [])[:25]:
+    for qi, x in enumerate((q_raw.get("items") or [])[:25], 1):
         text = (x.get("text") or "").strip()
         if not text:
             continue
@@ -387,7 +394,7 @@ def main():
         q_items.append({
             "title": text,
             "link": "https://www.baidu.com/s?wd=" + quote(text),
-            "heat": plats + (f" · 跨 {n_seeds} 个种子词" if n_seeds > 1 else ""),
+            "heat": f"下拉词 #{qi} · {plats}" + (f" · 跨 {n_seeds} 个种子词" if n_seeds > 1 else ""),
             "angle": "", "tag": "小白在问",
         })
     q_match_count = len(q_items)
@@ -408,12 +415,57 @@ def main():
             "note": "今天搜索下拉词没抓到（详见页面顶部数据源自检）；每天自动重试。",
             "items": [{"title": "今天搜索下拉词没抓到（已计入源自检）", "link": "https://www.baidu.com/", "heat": "", "angle": "", "tag": "小白在问", "placeholder": True}],
         }
+    # 7) 小红书·小白都在问：AI 帖评论里的提问 + 问题式帖子标题 + 大家都在搜
+    xhs_items = []
+    xhs_questions = xhs_raw.get("questions") or []
+    xhs_titles = xhs_raw.get("question_titles") or []
+    xhs_related = xhs_raw.get("related_searches") or []
+    for q in xhs_questions[:20]:
+        text = re.sub(r"\s+", " ", q.get("text") or "").strip()
+        if not text:
+            continue
+        title = text if len(text) <= 80 else text[:80].rstrip() + "…"
+        like = int(q.get("like") or 0)
+        heat = "小红书评论" + (f" · 赞 {like}" if like else "") + f" · 来自《{(q.get('note_title') or '')[:24]}》"
+        xhs_items.append({"title": title, "link": q.get("note_url", ""), "heat": heat, "angle": "", "tag": "评论提问"})
+    for t in xhs_titles[:4]:
+        if (t.get("text") or "").strip():
+            xhs_items.append({"title": t["text"], "link": t.get("url", ""),
+                              "heat": f"小红书帖子 · {t.get('author', '')} · 赞 {t.get('like', 0)}", "angle": "", "tag": "帖子提问"})
+    for w in sorted(xhs_related, key=lambda x: len(x.get("keywords") or []), reverse=True)[:10]:
+        word = (w.get("word") or "").strip()
+        if not word:
+            continue
+        xhs_items.append({
+            "title": word,
+            "link": "https://www.xiaohongshu.com/search_result?keyword=" + quote(word) + "&source=web_explore_feed&type=51",
+            "heat": f"小红书大家都在搜 · 出现在 {len(w.get('keywords') or [])} 个关键词下", "angle": "", "tag": "热搜词",
+        })
+    xhs_section = None
+    if xhs_items:
+        xhs_section = {
+            "id": "xhs_questions",
+            "title": "小红书 · 小白都在问（AI 帖评论里的提问 + 帖子）",
+            "note": f"小红书搜了 {len(xhs_raw.get('keywords_done') or [])}/{len(xhs_raw.get('keywords') or [])} 个 AI 关键词，点开 {xhs_raw.get('notes_total', 0)} 篇笔记读评论，"
+                    f"共 {xhs_raw.get('comments_total', 0)} 条评论 → 筛出 {len(xhs_questions)} 条评论提问、{len(xhs_titles)} 条问题式帖子标题和 {len(xhs_related)} 个“大家都在搜”。"
+                    f"评论是用户原话、不是事实；点标题回原帖/搜索结果核实。",
+            "items": xhs_items,
+        }
+    elif xhs_path.exists():
+        xhs_section = {
+            "id": "xhs_questions",
+            "title": "小红书 · 小白都在问（AI 帖评论里的提问 + 帖子）",
+            "note": "今天小红书没抓到（可能浏览器未登录/被验证/空间被占用），详见页面顶部数据源自检；每天自动重试。",
+            "items": [{"title": "今天小红书没抓到（已计入源自检）", "link": "https://www.xiaohongshu.com/", "heat": "", "angle": "", "tag": "小红书提问", "placeholder": True}],
+        }
     total_hits = sum(len(v) for k, v in secs.items() if k != "今日头条")
     sections = [
         {"id": "ai", "title": "AI / 科技 / 内容热题（按热度自动排序，全部列出）", "note": "同一事件合并为一条，热度里保留各平台排名；条目标题与链接取热度最高的来源。今日头条已按要求去掉，不参与。你从里面选，不由 Bot 替你定。", "items": ai_items},
     ]
     if q_section:
         sections.append(q_section)
+    if xhs_section:
+        sections.append(xhs_section)
     sections.append(zhihu)
     if bili_hot_section:
         sections.append(bili_hot_section)
@@ -426,6 +478,8 @@ def main():
         parts.append(f"B站热门榜 {bili_total} 条里筛出 {bili_match_count} 条 AI/科技")
     if q_match_count:
         parts.append(f"搜索下拉词 {q_raw.get('sources_ok', 0)} 平台合并去重 {q_raw.get('merged', 0)} 条取前 {q_match_count}")
+    if xhs_questions:
+        parts.append(f"小红书 {xhs_raw.get('notes_total', 0)} 篇笔记 {xhs_raw.get('comments_total', 0)} 条评论里筛出 {len(xhs_questions)} 条提问")
     if x_items:
         parts.append(f"X/推特 {len(x_items)} 条热帖")
     doc = {
@@ -440,12 +494,14 @@ def main():
             "bilibili_total": bili_total, "bilibili_matches": bili_match_count,
             "questions_json": str(q_path) if q_path.exists() else "", "questions_items": q_match_count,
             "questions_total_suggestions": q_raw.get("total_suggestions", 0), "questions_merged": q_raw.get("merged", 0),
+            "xhs_json": str(xhs_path) if xhs_path.exists() else "", "xhs_notes": xhs_raw.get("notes_total", 0),
+            "xhs_comments": xhs_raw.get("comments_total", 0), "xhs_questions": len(xhs_questions),
             "x_json": str(x_path) if x_path.exists() else "", "x_items": len(x_items),
         },
     }
     out = Path(args.out) if args.out else (BASE / f"topics-{day}.json")
     out.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
-    print("WROTE", out, "AI", len(ai_items), "questions", q_match_count, "zhihu", len(zhihu["items"]), "bilibili", bili_match_count, "bili_hotwords", len(bili["items"]), "x", len(x_items))
+    print("WROTE", out, "AI", len(ai_items), "questions", q_match_count, "xhs_questions", len(xhs_items), "zhihu", len(zhihu["items"]), "bilibili", bili_match_count, "bili_hotwords", len(bili["items"]), "x", len(x_items))
     for i, it in enumerate(ai_items[:10], 1):
         print(f"{i}. {it['title'][:60]} | {it['heat'][:90]}")
 

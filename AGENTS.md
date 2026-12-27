@@ -24,7 +24,8 @@
    - 只想先装不跑：加 `--no-run`。不想建桌面图标或计划任务：加 `--no-shortcut` / `--no-schedule`。
 3. 安装器会依次：下载 TrendRadar / intel-radar / muse-xkit → 给 TrendRadar 建 `.venv` 并装依赖（首次 1～3 分钟）→ 写 `config.json` → 把 TrendRadar 调成“只抓本地、不推送、不调模型” → 生成启动脚本 → 建桌面小鲸鱼快捷方式 → 建每天 08:30 计划任务 `DailyTopicRadar` → 首次采集并渲染页面 → 自动打开 `http://127.0.0.1:8765/`。
 4. 验证（必须真的跑一遍）：
-   - 运行 `python source_health.py`（要带安装器的 `RADAR_CONFIG`，或默认配置路径）：应看到所有检查项（7 项：TrendRadar / intel-radar / B站热门榜 / 搜索下拉词 / muse-xkit / FxEmbed / 本地页面服务）`[OK]`；有 `FAIL` 就如实告诉用户是哪一项、什么原因。
+   - 运行 `python source_health.py`（要带安装器的 `RADAR_CONFIG`，或默认配置路径）：应看到所有检查项（默认 7 项：TrendRadar / intel-radar / B站热门榜 / 搜索下拉词 / muse-xkit / FxEmbed / 本地页面服务；若用户自己开了 `xhs_enabled` 并登录了小红书，则会多一项“小红书·小白都在问”，共 8 项）`[OK]`；有 `FAIL` 就如实告诉用户是哪一项、什么原因。
+   - 小红书评论提取是可选项：需要本机 ego-browser（ego 浏览器）并在对应空间登录小红书；没登录时保持 `xhs_enabled=false`，不要向用户索要小红书账号密码或 cookie。
    - 浏览器打开 `http://127.0.0.1:8765/` 应能看到当天清单、概览卡、自检条。
    - 若 TrendRadar / intel-radar / muse-xkit 任一下载失败：检查网络/代理后重试；不要伪造数据。
 5. 向用户汇报：

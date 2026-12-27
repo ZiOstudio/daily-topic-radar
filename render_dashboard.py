@@ -18,7 +18,7 @@ from radar_config import CFG
 
 BASE = Path(CFG["data_dir"])
 MIRROR_DIR = (CFG.get("mirror_dir") or "").strip()
-CAT = {"ai": "AI/科技", "questions": "小白在问", "zhihu": "知乎", "bilibili": "B站热门", "ai_video": "AI视频", "x": "X/推特"}
+CAT = {"ai": "AI/科技", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu": "知乎", "bilibili": "B站热门", "ai_video": "AI视频", "x": "X/推特"}
 
 
 def load_health():
@@ -161,10 +161,17 @@ def anchor_key(title):
 
 
 def heat_score(heat):
-    ranks = [int(x) for x in re.findall(r"#(\d+)", heat or "")]
-    if not ranks:
+    h = heat or ""
+    ranks = [int(x) for x in re.findall(r"#(\d+)", h)]
+    if ranks:
+        return sum(max(1, 56 - r) for r in ranks)
+    if "X @" in h:  # X 互动量跟中文热榜不同源，不折算进排名分
         return 1
-    return sum(max(1, 56 - r) for r in ranks)
+    m = re.search(r"赞\s*([\d.]+)\s*([万wW])?", h)
+    if m:
+        n = float(m.group(1)) * (10000 if m.group(2) else 1)
+        return max(1, min(120, int(n)))
+    return 1
 
 
 def build_weekly(docs, latest_date):
@@ -294,8 +301,8 @@ def render_html(docs, weekly):
     # 顶部概览卡
     total_daily = counts[latest["date"]]
     ai_count = len((latest.get("sections") or [{}])[0].get("items", []))
-    sec_labels = {"ai": "AI / 科技热题", "questions": "小白在问", "zhihu": "知乎 Top10", "bilibili": "B站热门", "ai_video": "B站热搜词", "x": "X / 推特"}
-    sec_short = {"ai": "AI科技", "questions": "小白在问", "zhihu": "知乎", "bilibili": "B站热门", "ai_video": "B站热搜", "x": "X推特"}
+    sec_labels = {"ai": "AI / 科技热题", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu": "知乎 Top10", "bilibili": "B站热门", "ai_video": "B站热搜词", "x": "X / 推特"}
+    sec_short = {"ai": "AI科技", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu": "知乎", "bilibili": "B站热门", "ai_video": "B站热搜", "x": "X推特"}
     latest_secs = [s for s in latest.get("sections", []) if s.get("id")]
     plat_sub = " · ".join(sec_short.get(s.get("id"), s.get("title", "")) for s in latest_secs)
     stat_cards = (

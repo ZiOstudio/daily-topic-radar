@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """[INPUT] 配置（radar_config.py：tools 目录里的 TrendRadar / intel-radar / muse-xkit + 可选 FxEmbed）、当天日期
-[OUTPUT] 数据目录 原始快照\\<日期>\\ 下的原始热榜、intel JSON、x-raw.json、channels-raw.json（B站热门）、questions-raw.json（搜索下拉词/小白在问）、日志与 daily-raw.md
+[OUTPUT] 数据目录 原始快照\\<日期>\\ 下的原始热榜、intel JSON、x-raw.json、channels-raw.json（B站热门）、questions-raw.json（搜索下拉词）、xhs-raw.json（小红书·小白在问，可选）、日志与 daily-raw.md
 [POS] 每日选题雷达只做“采集+整理原始信号”；选题筛选/写文件由主 Bot 按当日快照完成
 [PROTOCOL] 变更时更新本头部，然后检查 AGENTS.md；路径一律从 radar_config 取，不写死本机
 """
@@ -165,6 +165,25 @@ def main():
     else:
         print("[fetch_questions] reuse", q_json)
 
+    # 5.5) 小红书·小白都在问（可选：xhs_enabled=true 且本机 ego 浏览器已登录小红书；失败只降级）
+    if CFG.get("xhs_enabled"):
+        xhs_json = snap / "xhs-raw.json"
+        need_xhs = not args.reuse or not xhs_json.exists()
+        if need_xhs:
+            started_xhs = dt.datetime.now()
+            try:
+                env_xhs = os.environ.copy()
+                env_xhs.update(env_extra)
+                p = subprocess.run([sys.executable, "-X", "utf8", str(Path(__file__).resolve().parent / "fetch_xhs_questions.py"), "--day", day],
+                                   capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600, env=env_xhs)
+                (snap / "xhs-run.log").write_text((p.stdout or "") + "\n" + (p.stderr or ""), encoding="utf-8")
+                print(f"[fetch_xhs] rc={p.returncode} secs={int((dt.datetime.now()-started_xhs).total_seconds())}")
+            except Exception as e:
+                (snap / "xhs-run.log").write_text(f"ERROR {type(e).__name__}: {e}", encoding="utf-8")
+                print("[fetch_xhs] ERROR", e)
+        else:
+            print("[fetch_xhs] reuse", xhs_json)
+
     # 6) daily-raw.md
     lines = [f"# 每日选题雷达·原始信号 {day}", ""]
     lines.append(f"生成时间：{dt.datetime.now():%Y-%m-%d %H:%M}（北京时间）")
@@ -250,6 +269,22 @@ def main():
             lines.append("- 今天没抓到搜索下拉词（详见 questions-fetch.log）。")
     else:
         lines.append("- 未取得 questions-raw.json。")
+    if CFG.get("xhs_enabled") or (snap / "xhs-raw.json").exists():
+        lines.append("")
+        lines.append("## 6. 小红书·小白都在问（帖子评论里的提问，ego 浏览器真人式操作）")
+        if (snap / "xhs-raw.json").exists():
+            try:
+                xd = json.loads((snap / "xhs-raw.json").read_text(encoding="utf-8"))
+            except Exception:
+                xd = {}
+            if xd.get("ok"):
+                lines.append(f"- {len(xd.get('keywords_done') or [])}/{len(xd.get('keywords') or [])} 个关键词 · {xd.get('notes_total')} 篇笔记 · {xd.get('comments_total')} 条评论 → 筛出 {len(xd.get('questions') or [])} 条评论提问")
+                for i, q in enumerate((xd.get("questions") or [])[:10], 1):
+                    lines.append(f"- {i}. {q['text'][:90]}（赞 {q.get('like', 0)}，来自《{(q.get('note_title') or '')[:26]}》）")
+            else:
+                lines.append(f"- 今天小红书没抓到：{'; '.join((xd.get('errors') or [])[:2]) or '未知原因'}")
+        else:
+            lines.append("- 未取得 xhs-raw.json。")
     (snap / "daily-raw.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("SNAP", snap)
     print("files", [p.name for p in snap.iterdir() if p.is_file()])

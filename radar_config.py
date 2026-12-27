@@ -27,6 +27,13 @@ DEFAULTS = {
     "x_window_days": 7,
     "x_max_items": 15,
     "x_fx_max": 12,
+    # 可选：小红书“小白在问”（需要本机 ego 浏览器已登录小红书；依赖 ego-browser CLI）
+    "xhs_enabled": False,
+    "xhs_keywords": [],
+    "xhs_notes_per_keyword": 2,
+    "xhs_max_comments": 15,
+    "xhs_space_id": 2,
+    "xhs_profile_hint": "EDGE",
 }
 
 

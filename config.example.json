@@ -13,5 +13,11 @@
   "x_count": 10,
   "x_window_days": 7,
   "x_max_items": 15,
-  "x_fx_max": 12
+  "x_fx_max": 12,
+  "xhs_enabled": false,
+  "xhs_keywords": ["AI怎么用", "零基础学AI", "AI工具推荐", "AI做PPT", "AI副业", "DeepSeek怎么用"],
+  "xhs_notes_per_keyword": 2,
+  "xhs_max_comments": 15,
+  "xhs_space_id": 2,
+  "xhs_profile_hint": "EDGE"
 }

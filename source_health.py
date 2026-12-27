@@ -140,6 +140,21 @@ def check_questions(day, snap):
     return False, f"只有 {d.get('sources_ok')}/3 个平台可用，合并 {d.get('merged')} 条" + (f"；{errs[0]}" if errs else "")
 
 
+def check_xhs(day, snap):
+    p = snap / "xhs-raw.json"
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except Exception as e:
+        return False, f"JSON 解析失败: {e}"
+    if d.get("blocked"):
+        return False, "触发小红书验证/登录墙，本轮已停止"
+    if d.get("ok"):
+        return True, (f"关键词 {len(d.get('keywords_done') or [])}/{len(d.get('keywords') or [])} · 笔记 {d.get('notes_total')} 篇 · "
+                      f"评论 {d.get('comments_total')} 条 → 提问 {len(d.get('questions') or [])} 条")
+    errs = d.get("errors") or []
+    return False, f"没抓到：{errs[0] if errs else '未知原因'}"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default=dt.datetime.now().strftime("%Y-%m-%d"))
@@ -159,6 +174,8 @@ def main():
     add("intel", "intel-radar（AI 垂类源）", lambda: check_intel(day, snap))
     add("bilibili", "B站热门榜（bilibili.com）", lambda: check_bilibili(day, snap))
     add("questions", "搜索下拉词（小白都在问：百度 / B站 / 抖音）", lambda: check_questions(day, snap))
+    if (snap / "xhs-raw.json").exists():
+        add("xhs", "小红书·小白都在问（ego 浏览器）", lambda: check_xhs(day, snap))
     add("muse-xkit", "muse-xkit（X 搜帖）", lambda: check_x(day, snap))
     add("fxembed", "FxEmbed（X 单帖接口）", check_fxembed)
     add("page", "本地页面服务", check_page)
