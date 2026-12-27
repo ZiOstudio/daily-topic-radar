@@ -77,7 +77,8 @@ def main():
     day = args.day
     snap = DESKTOP / "原始快照" / day
     snap.mkdir(parents=True, exist_ok=True)
-    env_extra = {"PYTHONIOENCODING": "utf-8"}
+    # DOCKER_CONTAINER=true 是给 TrendRadar 的“无人值守”开关：不弹浏览器报告（本地无头也照跑；存储已在配置里写死 local）
+    env_extra = {"PYTHONIOENCODING": "utf-8", "DOCKER_CONTAINER": "true"}
     env_extra.update(proxy_env())
 
     # 1) TrendRadar

@@ -1,8 +1,17 @@
 # 每日选题雷达（daily-topic-radar）
 
+<p>
+  <img alt="license" src="https://img.shields.io/github/license/ZiOstudio/daily-topic-radar">
+  <img alt="python" src="https://img.shields.io/badge/python-3.12%2B-blue">
+  <img alt="api key" src="https://img.shields.io/badge/API%20Key-不需要-brightgreen">
+</p>
+
 把 10 个中文热榜、B站热门、AI 垂类源和 X/推特热帖每天自动抓一遍，在本机生成一页按热度排好的完整选题清单。
 
 **免费、不需要任何 API Key、数据只存在自己电脑；不替你挑题，只把清单、热度和原链接列出来，你自己选。**
+
+> 给谁用：每天要找选题的自媒体 / 内容创作者、做 AI 工具的独立开发者、想追 AI 热点的人。
+> 不适合谁：想要一键自动写稿、自动发布或自动赚钱的人（它只做采集和清单，不写稿、不发布）。
 
 ![每日选题雷达页面截图](assets/screenshot-daily.png)
 
