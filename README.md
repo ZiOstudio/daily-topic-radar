@@ -60,7 +60,7 @@
 | `--tools-dir D:\radar\tools` | 三个上游工具目录（默认 `~/daily-topic-radar/tools`） |
 | `--port 8765` | 网页端口（默认 8765，被占用会自动换下一个） |
 | `--schedule-time 08:30` | 每天自动运行的时间（Windows 计划任务 `DailyTopicRadar`） |
-| `--no-schedule` / `--no-shortcut` / `--open` | 不建计划任务 / 不建桌面图标 / 装完自动打开（默认打开） |
+| `--no-schedule` / `--no-shortcut` / `--no-open` | 不建计划任务 / 不建桌面图标 / 装完不自动打开网页 |
 | `--no-run` | 装完先不采集 |
 | `--update` | 重新下载三个上游的最新代码 |
 | `--skip-x` | 不装 muse-xkit（X/推特板块将缺省不可用） |
