@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """[INPUT] 配置（radar_config.py：tools 目录里的 TrendRadar / intel-radar / muse-xkit + 可选 FxEmbed）、当天日期
-[OUTPUT] 数据目录 原始快照\\<日期>\\ 下的原始热榜、intel JSON、x-raw.json、日志与 daily-raw.md
+[OUTPUT] 数据目录 原始快照\\<日期>\\ 下的原始热榜、intel JSON、x-raw.json、channels-raw.json（B站/抖音）、日志与 daily-raw.md
 [POS] 每日选题雷达只做“采集+整理原始信号”；选题筛选/写文件由主 Bot 按当日快照完成
 [PROTOCOL] 变更时更新本头部，然后检查 AGENTS.md；路径一律从 radar_config 取，不写死本机
 """
@@ -128,7 +128,25 @@ def main():
     else:
         print("[fetch_x] reuse", x_json)
 
-    # 4) daily-raw.md
+    # 4) B站热门榜 + 抖音热榜（公开接口、免登录；失败只降级）
+    ch_json = snap / "channels-raw.json"
+    need_ch = not args.reuse or not ch_json.exists()
+    if need_ch:
+        started_ch = dt.datetime.now()
+        try:
+            env_ch = os.environ.copy()
+            env_ch.update(env_extra)
+            p = subprocess.run([sys.executable, "-X", "utf8", str(Path(__file__).resolve().parent / "fetch_channels.py"), "--day", day],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180, env=env_ch)
+            (snap / "channels-fetch.log").write_text((p.stdout or "") + "\n" + (p.stderr or ""), encoding="utf-8")
+            print(f"[fetch_channels] rc={p.returncode} secs={int((dt.datetime.now()-started_ch).total_seconds())}")
+        except Exception as e:
+            (snap / "channels-fetch.log").write_text(f"ERROR {type(e).__name__}: {e}", encoding="utf-8")
+            print("[fetch_channels] ERROR", e)
+    else:
+        print("[fetch_channels] reuse", ch_json)
+
+    # 5) daily-raw.md
     lines = [f"# 每日选题雷达·原始信号 {day}", ""]
     lines.append(f"生成时间：{dt.datetime.now():%Y-%m-%d %H:%M}（北京时间）")
     lines.append("说明：以下只是雷达采集的标题/热词，不等于事实，写前先点原链接核实。")
@@ -182,6 +200,29 @@ def main():
             lines.append("- 今天没抓到 X 帖子（muse-xkit 搜索或 FxEmbed 失效，详见 x-fetch.log 与 x-raw.json）。")
     else:
         lines.append("- 未取得 x-raw.json。")
+    lines.append("")
+    lines.append("## 4. B站热门榜 / 抖音热榜（公开接口，免登录；AI 相关在整理阶段筛）")
+    if ch_json.exists():
+        try:
+            cd = json.loads(ch_json.read_text(encoding="utf-8"))
+        except Exception:
+            cd = {}
+        b = cd.get("bilibili") or {}
+        if b.get("ok"):
+            bi = b.get("items") or []
+            bai = [x for x in bi if AI_RE.search((x.get("title") or "") + " " + (x.get("desc") or ""))]
+            lines.append(f"- B站热门榜 {len(bi)} 条（AI/科技命中 {len(bai)} 条）：" + "；".join(f"#{x['rank']} {x['title'][:40]}" for x in bai[:6]))
+        else:
+            lines.append(f"- B站热门榜没抓到：{b.get('error', '未知原因')}")
+        d = cd.get("douyin") or {}
+        if d.get("ok"):
+            dw = d.get("words") or []
+            dai = [x for x in dw if AI_RE.search(x.get("word") or "")]
+            lines.append(f"- 抖音热榜 {len(dw)} 条（AI/科技命中 {len(dai)} 条）" + (("：" + "；".join(f"#{x['rank']} {x['word']}" for x in dai[:8])) if dai else "；今天总热榜里没有 AI 相关话题"))
+        else:
+            lines.append(f"- 抖音热榜没抓到：{d.get('error', '未知原因')}")
+    else:
+        lines.append("- 未取得 channels-raw.json。")
     (snap / "daily-raw.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("SNAP", snap)
     print("files", [p.name for p in snap.iterdir() if p.is_file()])

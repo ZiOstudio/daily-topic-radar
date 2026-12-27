@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """[INPUT] TrendRadar 目录（默认取 radar_config 的 trendradar_dir；可用 --root 指定）
-[OUTPUT] 改写其 config/config.yaml：关通知、关 AI 分析/翻译、关联网搜索、关内置定时、只留本地存储与 txt 输出、RSS 只留 Hacker News；原文件首次备份为 config.yaml.orig
+[OUTPUT] 改写其 config/config.yaml：关通知、关 AI 分析/翻译、关联网搜索、关内置定时、只留本地存储与 txt 输出、RSS 只留 Hacker News、去掉今日头条源；原文件首次备份为 config.yaml.orig
 [POS] 安装/配置步骤：让 TrendRadar 只做“抓热榜 + 写本地文件”，不推送、不调用模型、不需要任何 key
 [PROTOCOL] 变更时更新此头部，然后检查 AGENTS.md；只改 config.yaml，不改上游代码
 """
@@ -45,6 +45,12 @@ def configure(root: Path):
     hn = [f for f in feeds if isinstance(f, dict) and f.get("id") == "hacker-news"]
     if hn:
         rss["feeds"] = hn
+
+    # 按要求去掉今日头条：不再从 TrendRadar 抓它（少抓一个源，清单也不掺头条内容）
+    platforms = cfg.setdefault("platforms", {})
+    srcs = platforms.get("sources") or []
+    if srcs:
+        platforms["sources"] = [s for s in srcs if isinstance(s, dict) and s.get("id") != "toutiao"]
 
     cfg_path.write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding="utf-8")
     print(f"[configure_trendradar] 已写入 {cfg_path}（原配置备份 {orig.name}）")

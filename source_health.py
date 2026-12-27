@@ -28,13 +28,15 @@ def check_trendradar(day, snap):
     if not files:
         return False, "今天的 TrendRadar 快照不存在"
     txt = files[0].read_text(encoding="utf-8", errors="replace")
-    plats, items, cur = 0, 0, False
+    plats, items, skip = 0, 0, False
     for line in txt.splitlines():
         s = line.strip()
-        if re.match(r"^([\w\-]+)\s+\|\s+(.+)$", s) and "http" not in s:
-            plats += 1
-            cur = True
-        elif cur and re.match(r"^\d+\.\s+", s):
+        m = re.match(r"^([\w\-]+)\s+\|\s+(.+)$", s)
+        if m and "http" not in s:
+            skip = ("今日头条" in m.group(2))
+            if not skip:
+                plats += 1
+        elif not skip and re.match(r"^\d+\.\s+", s):
             items += 1
     ok = plats >= 5 and items > 0
     return ok, f"{plats} 个平台 · {items} 条榜单标题" if ok else f"输出不完整：{plats} 个平台 {items} 条"
@@ -103,6 +105,36 @@ def check_page():
     return False, "本地页面服务没在跑（双击桌面启动器即可打开；不影响清单文件）"
 
 
+def _channels(day, snap):
+    p = snap / "channels-raw.json"
+    if not p.exists():
+        return None, "今天的 channels-raw.json 不存在（B站/抖音采集没跑）"
+    try:
+        return json.loads(p.read_text(encoding="utf-8")), ""
+    except Exception as e:
+        return None, f"JSON 解析失败: {e}"
+
+
+def check_bilibili(day, snap):
+    d, err = _channels(day, snap)
+    if d is None:
+        return False, err
+    b = d.get("bilibili") or {}
+    if b.get("ok"):
+        return True, f"B站热门榜 {len(b.get('items') or [])} 条（AI/科技相关在清单里筛）"
+    return False, b.get("error") or "B站热门榜没抓到"
+
+
+def check_douyin(day, snap):
+    d, err = _channels(day, snap)
+    if d is None:
+        return False, err
+    c = d.get("douyin") or {}
+    if c.get("ok"):
+        return True, f"抖音热榜 {len(c.get('words') or [])} 条（AI/科技相关在清单里筛；0 命中不算接口故障）"
+    return False, c.get("error") or "抖音热榜没抓到"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default=dt.datetime.now().strftime("%Y-%m-%d"))
@@ -118,8 +150,10 @@ def main():
             ok, detail = False, f"{type(e).__name__}: {str(e)[:100]}"
         checks.append({"id": cid, "name": name, "ok": bool(ok), "detail": detail})
 
-    add("trendradar", "TrendRadar（11 平台热榜）", lambda: check_trendradar(day, snap))
+    add("trendradar", "TrendRadar（10 平台热榜，已去今日头条）", lambda: check_trendradar(day, snap))
     add("intel", "intel-radar（AI 垂类源）", lambda: check_intel(day, snap))
+    add("bilibili", "B站热门榜（bilibili.com）", lambda: check_bilibili(day, snap))
+    add("douyin", "抖音热榜（douyin.com）", lambda: check_douyin(day, snap))
     add("muse-xkit", "muse-xkit（X 搜帖）", lambda: check_x(day, snap))
     add("fxembed", "FxEmbed（X 单帖接口）", check_fxembed)
     add("page", "本地页面服务", check_page)
@@ -140,7 +174,7 @@ def main():
     if failed:
         print("ALERT: 有 " + str(len(failed)) + " 项失效 — " + "、".join(failed))
     else:
-        print("ALL OK: 5 项全部正常")
+        print(f"ALL OK: {len(checks)} 项全部正常")
 
 
 if __name__ == "__main__":

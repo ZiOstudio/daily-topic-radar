@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""[INPUT] 桌面 每日选题雷达/原始快照/<日期>/ 的最新 trendradar-*.txt、intel-radar.json 与 x-raw.json（由 run_daily_radar.py / fetch_x.py 生成）
-[OUTPUT] 桌面 每日选题雷达/topics-<日期>.json —— 完整每日选题清单（AI/科技热题按热度自动排序 + 今日头条 Top10 + 知乎 Top10 + B站 AI热词 + X/推特热帖）
+"""[INPUT] 配置（radar_config.py）+ 原始快照/<日期>/ 的 trendradar-*.txt、intel-radar.json、x-raw.json、channels-raw.json
+[OUTPUT] 数据目录 topics-<日期>.json —— 每日选题清单（AI/科技热题 + 知乎 Top10 + B站热门AI视频 + B站 AI热词 + 抖音AI话题 + X/推特热帖；已去掉今日头条）
 [POS] 每日选题自动整理器：代替人工从原始热榜里一条条抄；主 Bot 可直接用它，再视情况补切口
 [PROTOCOL] 变更时更新本头部，然后检查 AGENTS.md；只读原始快照，不改原始数据
 """
@@ -26,7 +26,16 @@ AI_RE = re.compile(
     r"AI|人工智能|大模型|模型|Agent|智能体|DeepSeek|Claude|OpenAI|Anthropic|GPT|Sora|Seedance|可灵|即梦|"
     r"算力|芯片|Token|token|机器人|短剧|视频生成|生成式|Grok|Gemini|维普|勒索病毒|生成率", re.I)
 
-CAT = {"ai": "AI/科技", "toutiao": "今日头条", "zhihu": "知乎", "ai_video": "AI视频", "x": "X/推特"}
+CAT = {"ai": "AI/科技", "zhihu": "知乎", "bilibili": "B站热门", "ai_video": "AI视频", "douyin": "抖音AI", "x": "X/推特"}
+
+
+def fmt_count(n):
+    n = int(n or 0)
+    if n >= 100000000:
+        return f"{n / 100000000:.1f}亿"
+    if n >= 10000:
+        return f"{n / 10000:.1f}万"
+    return str(n)
 ANGLES = {
     "anthropic_books": "AI 公司为什么抢旧书？数据授权、版权与“销毁”到底怎么回事？写前先核 850/851 吨等数字和原始报道。",
     "anthropic_panama": "Anthropic 最新动作是什么、对中国 AI 公司有什么影响；先看原文，别只看标题。",
@@ -203,10 +212,19 @@ def main():
             x_raw = json.loads(x_path.read_text(encoding="utf-8"))
         except Exception as e:
             print("X raw 读取失败:", e)
+    ch_path = BASE / "原始快照" / day / "channels-raw.json"
+    ch_raw = {}
+    if ch_path.exists():
+        try:
+            ch_raw = json.loads(ch_path.read_text(encoding="utf-8"))
+        except Exception as e:
+            print("channels-raw 读取失败:", e)
 
-    # 1) 收集所有 AI/科技相关条目
+    # 1) 收集所有 AI/科技相关条目（按用户要求：今日头条不进清单也不参与聚类）
     raw = []
     for plat, items in secs.items():
+        if plat == "今日头条":
+            continue
         for it in items:
             if AI_RE.search(it["title"]) or daily_anchor(it["title"]):
                 raw.append({"plat": plat, **it})
@@ -285,11 +303,6 @@ def main():
     # 不截断：相关事件全部列出，用户自己看；只按热度排序，不替他砍掉冷门但可能有用的线索
     ai_items = uniq
 
-    toutiao = {
-        "id": "toutiao", "title": "今日头条热榜 Top 10（全量，按排名）",
-        "note": "今日头条今天前 10 名都在这里；不筛兴趣、不替你选，自己看标题点链接。",
-        "items": [{"title": x["title"], "link": x["url"], "heat": f"今日头条 #{x['rank']}", "angle": "", "tag": ""} for x in secs.get("今日头条", [])[:10]],
-    }
     zhihu = {
         "id": "zhihu", "title": "知乎热题 Top 10（全量，按排名）",
         "note": "知乎今天前 10 个问题；哪些适合你答，自己点进去看。",
@@ -300,6 +313,72 @@ def main():
         "note": "AI 视频垂直线索；点在榜词的链接去看 B站搜索结果。",
         "items": [{"title": h["word"], "link": h["url"], "heat": f"B站热搜 #{h['rank']}", "angle": "", "tag": "AI视频"} for h in hotwords],
     }
+    # 4) B站热门榜（Top 50 里筛 AI / 科技相关）
+    BILI_AI_RE = re.compile(
+        r"AI|人工智能|大模型|智能体|AIGC|可灵|即梦|Sora|Seedance|DeepSeek|Claude|OpenAI|Anthropic|GPT|Gemini|Grok|"
+        r"机器人|算力|芯片|编程|代码|开发|软件|AI创造|MJ微电影|生成式", re.I)
+    bili_ch = ch_raw.get("bilibili") or {}
+    bili_hot_items = []
+    for it in (bili_ch.get("items") or []):
+        blob = (it.get("title") or "") + " " + (it.get("desc") or "")
+        if not BILI_AI_RE.search(blob):
+            continue
+        bili_hot_items.append({
+            "title": it.get("title", ""), "link": it.get("url", ""),
+            "heat": f"B站热门 #{it['rank']} · UP主 {it.get('owner', '')} · 播放 {fmt_count(it.get('view'))} · 点赞 {fmt_count(it.get('like'))}",
+            "angle": "", "tag": "AI/科技",
+        })
+    bili_match_count = len(bili_hot_items)
+    bili_total = len(bili_ch.get("items") or [])
+    bili_hot_section = None
+    if bili_hot_items:
+        bili_hot_section = {
+            "id": "bilibili",
+            "title": "哔哩哔哩热门视频（B站热门榜 Top 50 里筛 AI / 科技相关）",
+            "note": f"B站公开热门榜接口，今天 {bili_total} 条里命中 {bili_match_count} 条 AI/科技相关；只列相关，避免掺入娱乐八卦。播放/点赞是抓取时数据；标题是线索，写前看原视频。",
+            "items": bili_hot_items,
+        }
+    elif bili_ch.get("ok") or bili_ch.get("error"):
+        bili_hot_section = {
+            "id": "bilibili",
+            "title": "哔哩哔哩热门视频（B站热门榜 Top 50 里筛 AI / 科技相关）",
+            "note": "今天 B站热门榜里没有 AI/科技相关视频，或接口没抓到（详见页面顶部数据源自检）；每天自动重试。",
+            "items": [{"title": "今天 B站热门榜里没有 AI / 科技相关视频（每天自动重试）", "link": "https://www.bilibili.com/popular",
+                       "heat": f"B站热门榜 {bili_total} 条 · 0 命中" if bili_ch.get("ok") else "B站热门榜今天没抓到", "angle": "", "tag": "AI/科技", "placeholder": True}],
+        }
+
+    # 5) 抖音 AI 热门话题（抖音热榜 Top 50 里筛 AI / 科技相关）
+    dy_ch = ch_raw.get("douyin") or {}
+    dy_words = dy_ch.get("words") or []
+    dy_items = []
+    for w in dy_words:
+        if not AI_RE.search(w.get("word") or ""):
+            continue
+        hv = int(w.get("hot_value") or 0)
+        dy_items.append({
+            "title": w.get("word", ""), "link": w.get("url", ""),
+            "heat": f"抖音热榜 #{w['rank']}" + (f" · 热度 {hv:,}" if hv > 0 else ""),
+            "angle": "", "tag": "抖音AI",
+        })
+    dy_match_count = len(dy_items)
+    douyin_section = None
+    if dy_ch.get("ok"):
+        if not dy_items:
+            dy_items = [{"title": "今天抖音热榜 50 条里没有 AI / 科技相关话题（每天自动重试）", "link": "https://www.douyin.com/hot",
+                         "heat": f"抖音热榜 {len(dy_words)} 条 · 0 命中", "angle": "", "tag": "抖音AI", "placeholder": True}]
+        douyin_section = {
+            "id": "douyin",
+            "title": "抖音 AI 热门话题（抖音热榜 Top 50 里筛 AI / 科技相关）",
+            "note": f"抖音免登录只公开热榜 50 条，今天 {len(dy_words)} 条里命中 {dy_match_count} 条 AI/科技相关；没有就空着、第二天自动重试（抖音搜索和热点宝需要登录，未使用）。",
+            "items": dy_items,
+        }
+    elif dy_ch.get("error"):
+        douyin_section = {
+            "id": "douyin",
+            "title": "抖音 AI 热门话题（抖音热榜 Top 50 里筛 AI / 科技相关）",
+            "note": "抖音热榜今天没抓到（详见页面顶部数据源自检）；每天自动重试。",
+            "items": [{"title": "抖音热榜今天没抓到（已计入源自检）", "link": "https://www.douyin.com/hot", "heat": "", "angle": "", "tag": "抖音AI", "placeholder": True}],
+        }
     # X / 推特热帖（muse-xkit 搜索 + FxEmbed 核对；没有就不加板块，自检页会标红）
     x_items = []
     for it in (x_raw.get("items") or []):
@@ -320,24 +399,43 @@ def main():
             "note": "搜索结果是搜索索引混排，只保留近 7 天；点赞/浏览由 FxEmbed 核对（核对失败时用 muse-xkit 返回数据）。推文是第三方观点，不是事实。",
             "items": x_items,
         }
-    total_hits = sum(len(v) for v in secs.values())
+    total_hits = sum(len(v) for k, v in secs.items() if k != "今日头条")
     sections = [
-        {"id": "ai", "title": "AI / 科技 / 内容热题（按热度自动排序，全部列出）", "note": "同一事件合并为一条，热度里保留各平台排名；条目标题与链接取热度最高的来源。你从里面选，不由 Bot 替你定。", "items": ai_items},
-        toutiao, zhihu, bili,
+        {"id": "ai", "title": "AI / 科技 / 内容热题（按热度自动排序，全部列出）", "note": "同一事件合并为一条，热度里保留各平台排名；条目标题与链接取热度最高的来源。今日头条已按要求去掉，不参与。你从里面选，不由 Bot 替你定。", "items": ai_items},
+        zhihu,
     ]
+    if bili_hot_section:
+        sections.append(bili_hot_section)
+    sections.append(bili)
+    if douyin_section:
+        sections.append(douyin_section)
     if x_section:
         sections.append(x_section)
-    x_note = f" + X/推特 {len(x_items)} 条热帖" if x_items else ""
+    parts = [f"TrendRadar 10 平台（已去掉今日头条）{total_hits} 条榜单标题",
+             f"intel-radar 免费源 {intel.get('stats', {}).get('items', 0)} 条"]
+    if bili_ch.get("ok"):
+        parts.append(f"B站热门榜 {bili_total} 条里筛出 {bili_match_count} 条 AI/科技")
+    if dy_ch.get("ok"):
+        parts.append(f"抖音热榜 {len(dy_words)} 条里筛出 {dy_match_count} 条 AI/科技")
+    if x_items:
+        parts.append(f"X/推特 {len(x_items)} 条热帖")
     doc = {
         "date": day,
         "updated": dt.datetime.now().strftime("%Y-%m-%d %H:%M（北京）自动生成"),
-        "note": f"这里只列热度和来源链接，不替你选、不写稿。原始快照：TrendRadar 11 平台 {total_hits} 条榜单标题 + intel-radar 免费源 {intel.get('stats', {}).get('items', 0)} 条{x_note}；热榜标题不是事实，写前先点链接核实。",
+        "note": "这里只列热度和来源链接，不替你选、不写稿。原始快照：" + " + ".join(parts) + "；热榜标题不是事实，写前先点链接核实。",
         "sections": sections,
-        "source_meta": {"trendradar_txt": str(txt), "trendradar_titles": total_hits, "intel_json": str(intel_path) if intel_path else "", "intel_items": intel.get("stats", {}).get("items", 0), "x_json": str(x_path) if x_path.exists() else "", "x_items": len(x_items)},
+        "source_meta": {
+            "trendradar_txt": str(txt), "trendradar_titles": total_hits,
+            "intel_json": str(intel_path) if intel_path else "", "intel_items": intel.get("stats", {}).get("items", 0),
+            "channels_json": str(ch_path) if ch_path.exists() else "",
+            "bilibili_total": bili_total, "bilibili_matches": bili_match_count,
+            "douyin_total": len(dy_words), "douyin_matches": dy_match_count,
+            "x_json": str(x_path) if x_path.exists() else "", "x_items": len(x_items),
+        },
     }
     out = Path(args.out) if args.out else (BASE / f"topics-{day}.json")
     out.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
-    print("WROTE", out, "AI", len(ai_items), "toutiao", len(toutiao["items"]), "zhihu", len(zhihu["items"]), "bili", len(bili["items"]), "x", len(x_items))
+    print("WROTE", out, "AI", len(ai_items), "zhihu", len(zhihu["items"]), "bilibili", bili_match_count, "bili_hotwords", len(bili["items"]), "douyin", dy_match_count, "x", len(x_items))
     for i, it in enumerate(ai_items[:10], 1):
         print(f"{i}. {it['title'][:60]} | {it['heat'][:90]}")
 

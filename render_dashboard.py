@@ -18,7 +18,7 @@ from radar_config import CFG
 
 BASE = Path(CFG["data_dir"])
 MIRROR_DIR = (CFG.get("mirror_dir") or "").strip()
-CAT = {"ai": "AI/科技", "toutiao": "今日头条", "zhihu": "知乎", "ai_video": "AI视频", "x": "X/推特"}
+CAT = {"ai": "AI/科技", "zhihu": "知乎", "bilibili": "B站热门", "ai_video": "AI视频", "douyin": "抖音AI", "x": "X/推特"}
 
 
 def load_health():
@@ -178,6 +178,8 @@ def build_weekly(docs, latest_date):
         for sec in doc.get("sections", []):
             cat = CAT.get(sec.get("id", ""), sec.get("id", "其他"))
             for it in sec.get("items", []):
+                if it.get("placeholder"):
+                    continue  # “今天没命中”的占位提示不进周榜
                 title = it.get("title", "")
                 if not title:
                     continue
@@ -292,24 +294,25 @@ def render_html(docs, weekly):
     # 顶部概览卡
     total_daily = counts[latest["date"]]
     ai_count = len((latest.get("sections") or [{}])[0].get("items", []))
-    x_cnt = next((len(s.get("items", [])) for s in latest.get("sections", []) if s.get("id") == "x"), 0)
-    full_sub = "今日头条 Top10 + 知乎 Top10" + (f" + X 热帖 {x_cnt} 条" if x_cnt else "")
+    sec_labels = {"ai": "AI / 科技热题", "zhihu": "知乎 Top10", "bilibili": "B站热门", "ai_video": "B站热搜词", "douyin": "抖音AI", "x": "X / 推特"}
+    sec_short = {"ai": "AI科技", "zhihu": "知乎", "bilibili": "B站热门", "ai_video": "B站热搜", "douyin": "抖音", "x": "X推特"}
+    latest_secs = [s for s in latest.get("sections", []) if s.get("id")]
+    plat_sub = " · ".join(sec_short.get(s.get("id"), s.get("title", "")) for s in latest_secs)
     stat_cards = (
         f'<div class="stat"><div class="stat-label">今日清单</div><div class="stat-value">{total_daily}<span>条</span></div><div class="stat-sub">全部列出，不替你选</div></div>'
         f'<div class="stat"><div class="stat-label">AI / 科技热题</div><div class="stat-value">{ai_count}<span>条</span></div><div class="stat-sub">按跨平台热度自动排序</div></div>'
-        f'<div class="stat"><div class="stat-label">全量榜单</div><div class="stat-value">{2 + (1 if x_cnt else 0)}<span>份</span></div><div class="stat-sub">{esc(full_sub)}</div></div>'
+        f'<div class="stat"><div class="stat-label">平台板块</div><div class="stat-value">{len(latest_secs)}<span>个</span></div><div class="stat-sub">{esc(plat_sub)}</div></div>'
         f'<div class="stat"><div class="stat-label">最近更新</div><div class="stat-value small">{esc((latest.get("updated") or "")[:16])}</div><div class="stat-sub">每天 08:30 自动刷新</div></div>'
     )
-    daily_chips = (
-        '<button class="chip dchip active" data-sec="all">全部板块</button>'
-        '<button class="chip dchip" data-sec="ai">AI / 科技热题</button>'
-        '<button class="chip dchip" data-sec="toutiao">今日头条 Top10</button>'
-        '<button class="chip dchip" data-sec="zhihu">知乎 Top10</button>'
-        '<button class="chip dchip" data-sec="ai_video">B站热搜词</button>'
-    )
-    has_x = any(sec.get("id") == "x" for d in docs for sec in d.get("sections", []))
-    if has_x:
-        daily_chips += '<button class="chip dchip" data-sec="x">X / 推特</button>'
+    daily_chips = '<button class="chip dchip active" data-sec="all">全部板块</button>'
+    seen_secs = set()
+    for d in docs:
+        for sec in d.get("sections", []):
+            sid = sec.get("id", "")
+            if not sid or sid in seen_secs:
+                continue
+            seen_secs.add(sid)
+            daily_chips += f'<button class="chip dchip" data-sec="{esc(sid)}">{esc(sec_labels.get(sid, sec.get("title", sid)))}</button>'
     # 周榜 Top8 条形图（按当前周榜分数）
     top8 = weekly["items"][:8]
     max_score = max([x.get("score", 0) for x in top8] or [1]) or 1
