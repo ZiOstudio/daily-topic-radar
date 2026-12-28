@@ -294,6 +294,7 @@ daily-topic-radar/
 
 这个项目是站在一堆开源项目和公开接口的肩膀上的，真诚感谢：
 
+- **[zaz52/lazyking-viral-lab（懒大王爆款实验室）](https://github.com/zaz52/lazyking-viral-lab)** —— 站长 [@ailyy888](https://x.com/ailyy888)，MIT 开源，线上版 [topic.lyyhome.cv](https://topic.lyyhome.cv)。感谢他公开了“找对标 / 拆爆款 / 关键词参考 / Agent 接入”这套自媒体选题玩法：本项目的“对标池”“关键词参考（今日热词 + 行业词表）”“规则版拆爆款 + 爆款倍数”“本地 API + RSS”都是参考它的思路，用自己的方式免费重做了一遍。
 - **[sansan0/TrendRadar](https://github.com/sansan0/TrendRadar)** —— 10 个中文平台热榜的采集全部靠它，没有 TrendRadar 就没有这个雷达。GPL-3.0。
 - **[garycaogan/gary-intel-radar](https://github.com/garycaogan/gary-intel-radar)** —— 提供 AI / AI 视频垂类源与 B站 AI 热搜词。MIT。
 - **[Jonnyhlkw/muse-xkit](https://github.com/Jonnyhlkw/muse-xkit)** —— 免 Key 的 X 搜索与找帖工具，X 板块靠它找帖子。MIT。
