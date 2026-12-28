@@ -59,6 +59,8 @@
   "bili_space_id": 2,
   "bili_profile_hint": "EDGE",
   "benchmark_accounts": [],
+  "benchmark_per_account": 6,
+  "benchmark_max_age_days": 0,
   "x_elite_handles": [
     "OpenAI",
     "AnthropicAI",
@@ -87,5 +89,6 @@
     "Claude Code"
   ],
   "x_app_min_likes": 80,
-  "x_elite_via_ego": true
+  "x_elite_via_ego": true,
+  "x_block_handles": []
 }

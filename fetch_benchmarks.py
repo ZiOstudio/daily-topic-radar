@@ -30,6 +30,7 @@ const CFG = __CFG__;
 const fs = await import("node:fs/promises");
 const result = { ok: false, accounts: [], errors: [], started: new Date().toISOString() };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const cap = Math.max(1, Math.min(20, Number(CFG.perAccount) || 8));   // 每个账号最多取几条（配置 benchmark_per_account）
 let currentTask = null, currentPage = null;
 function siteRe(platform) {
   if (platform === "zhihu") return /知乎|zhihu/i;
@@ -85,7 +86,7 @@ async function getBili(acc) {
       const dateEl = card.querySelector(".bili-video-card__subtitle");
       out.push({ title: title.slice(0, 120), url: "https://www.bilibili.com/video/" + bv, play_text: stats[0] || "", danmaku_text: stats[1] || "", duration: stats[2] || "", date_text: dateEl ? dateEl.innerText.trim() : "" });
     }
-    return out.slice(0, 8);
+    return out.slice(0, cap);
   });
   return raw.map((x) => ({ title: x.title, url: x.url, metric_name: "播放", metric_text: x.play_text, extra: [x.danmaku_text ? "弹幕 " + x.danmaku_text : "", x.date_text || ""].filter(Boolean).join(" · ") }));
 }
@@ -112,12 +113,12 @@ async function getZhihu(acc) {
       const mv = text.match(/赞同\s*(\d+)/);
       seen.set(url, { title: title.slice(0, 120), url, votes_text: mv ? mv[1] : "" });
     }
-    return [...seen.values()].slice(0, 12);
+    return [...seen.values()].slice(0, Math.max(cap, 12));
   }, tab);
   if (raw.length === 0 && /安全验证|验证码|登录|注册/.test(body)) throw new Error("知乎主页触发验证/登录墙");
   if (raw.length === 0) throw new Error("知乎主页没读到作品（没有回答/文章或需要登录）");
   const sorted = raw.slice().sort((a, b) => (parseInt(b.votes_text || "0", 10) || 0) - (parseInt(a.votes_text || "0", 10) || 0));
-  return sorted.slice(0, 8).map((x) => ({ title: x.title, url: x.url, metric_name: "赞同", metric_text: x.votes_text, extra: tab === "posts" ? "文章" : "回答" }));
+  return sorted.slice(0, cap).map((x) => ({ title: x.title, url: x.url, metric_name: "赞同", metric_text: x.votes_text, extra: tab === "posts" ? "文章" : "回答" }));
 }
 async function getXhs(acc) {
   const m = (acc.url || "").match(/xiaohongshu\.com\/user\/profile\/([^/?#]+)/);
@@ -143,7 +144,7 @@ async function getXhs(acc) {
       const likeEl = c.querySelector(".like-wrapper .count") || c.querySelector(".like-wrapper");
       out.push({ title: title.slice(0, 120), url, like_text: likeEl ? likeEl.innerText.trim() : "" });
     }
-    return out.slice(0, 12);
+    return out.slice(0, Math.max(cap, 12));
   });
   if (raw.length === 0) {
     if (/登录|验证|安全验证/.test(body)) throw new Error("小红书主页触发验证/登录墙");
@@ -151,7 +152,7 @@ async function getXhs(acc) {
   }
   const num = (s) => { const m = String(s || "").match(/([\d.]+)\s*([万wW])?/); return m ? Math.round(parseFloat(m[1]) * (m[2] ? 10000 : 1)) : 0; };
   const sorted = raw.slice().sort((a, b) => num(b.like_text) - num(a.like_text));
-  return sorted.slice(0, 8).map((x) => ({ title: x.title, url: x.url, metric_name: "赞", metric_text: x.like_text, extra: "" }));
+  return sorted.slice(0, cap).map((x) => ({ title: x.title, url: x.url, metric_name: "赞", metric_text: x.like_text, extra: "" }));
 }
 try {
   const byPlatform = {};
@@ -266,7 +267,8 @@ def main():
     x_accounts = [a for a in accounts if a["platform"] == "x"]
     recs = []
     if ego_accounts:
-        cfg = {"accounts": ego_accounts, "spaceId": int(CFG.get("xhs_space_id", 3)),
+        per = max(1, min(20, int(CFG.get("benchmark_per_account", 6) or 6)))
+        cfg = {"accounts": ego_accounts, "spaceId": int(CFG.get("xhs_space_id", 3)), "perAccount": per,
                "profileHint": CFG.get("xhs_profile_hint", "EDGE"), "outPath": str(out_json).replace("\\", "/")}
         js_path = snap / "_benchmarks_run.mjs"
         js_path.write_text(NODE_TEMPLATE.replace("__CFG__", json.dumps(cfg, ensure_ascii=False)), encoding="utf-8")
@@ -286,13 +288,14 @@ def main():
         recs.extend(fetch_x_accounts(x_accounts))
 
     # 归一化：算数值 metric、过滤空项
+    per = max(1, min(20, int(CFG.get("benchmark_per_account", 6) or 6)))
     for r in recs:
         items = []
         for it in r.get("items") or []:
             it["metric"] = int(it.get("metric") if it.get("metric") is not None else parse_count(it.get("metric_text")))
             if it.get("title") and it.get("url"):
                 items.append(it)
-        r["items"] = items[:8]
+        r["items"] = items[:per]
         r["ok"] = bool(r.get("ok") and items)
     ok_any = any(r.get("ok") for r in recs)
     doc = {"day": day, "generated_at": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),

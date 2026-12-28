@@ -25,6 +25,7 @@ UA = "TopicRadarX/1.0 (local daily topic radar; read-only)"
 QUERIES = list(CFG.get("x_queries") or ["AI 工具", "AI 视频", "Claude"])
 ELITE_HANDLES = [str(h).strip().lstrip("@") for h in (CFG.get("x_elite_handles") or []) if str(h).strip()]
 ELITE_SET = {h.lower() for h in ELITE_HANDLES}
+BLOCK_HANDLES = {str(h).strip().lstrip("@").lower() for h in (CFG.get("x_block_handles") or []) if str(h).strip()}
 APP_QUERIES = list(CFG.get("x_app_queries") or ["AI 工具", "AI 视频", "AI workflow", "Claude Code"])
 COUNT = int(CFG.get("x_count", 15))
 ELITE_COUNT = int(CFG.get("x_elite_count", 6))
@@ -360,7 +361,7 @@ def main():
 
     # 质量过滤 + 分类：大佬（白名单）/ 热门（高互动）/ 应用落地（关键词）
     pool, seen_text = [], {}
-    fstats = {"unverified": 0, "window": 0, "short": 0, "spam": 0, "offtopic": 0, "likes": 0, "followers": 0, "nocat": 0, "kept": 0}
+    fstats = {"unverified": 0, "window": 0, "short": 0, "spam": 0, "offtopic": 0, "blocked": 0, "likes": 0, "followers": 0, "nocat": 0, "kept": 0}
     rejected = []
     for p in cands:
         ts = p.get("_ts_parsed")
@@ -377,6 +378,9 @@ def main():
         replies = intval(st.get("replies"))
         handle = str(p.get("handle") or "").lstrip("@")
         hl = handle.lower()
+        if hl in BLOCK_HANDLES:
+            fstats["blocked"] += 1
+            continue
         elite = hl in ELITE_SET
         text = re.sub(r"\s+", " ", p.get("text") or "").strip()
         mt = meaningful(text)
@@ -468,6 +472,7 @@ def main():
         "app_queries": APP_QUERIES,
         "queries_ok": queries_ok,
         "elite_handles": ELITE_HANDLES,
+        "block_handles": sorted(BLOCK_HANDLES),
         "elite_ok": elite_ok,
         "elite_via": elite_via,
         "window_days": WINDOW_DAYS,

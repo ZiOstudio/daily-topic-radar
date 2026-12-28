@@ -129,6 +129,21 @@ QUESTION_RE = re.compile(
     r"[?？]|怎么|为什么|如何|哪些|哪个|哪里|在哪|有没有|能不能|可不可以|可以吗|行不行|是不是|请问|求推荐|求问|求助|想问|问一下|多少|谁有|谁知道|吗(?:$|[，,。！!])")
 BLACK_START = re.compile(r"^(?:我觉得|确实|作为|之前|一直|我也是|这个|它|那|可以|对|好|哈哈|有对应)")
 NOISE_RE = re.compile(r"(这话|挺没|还有人在|怎么现在|笑死|真让人)")
+# 求助/真问题信号：命中越多，排序权重越高（加在点赞数上）
+HELP_RE = re.compile(
+    r"求推荐|求问|求助|想问|问一下|请问|有没有|能不能|可不可以|可以吗|行不行|是不是|怎么|如何|为什么|咋|"
+    r"哪些|哪个|哪里|在哪|多少|谁有|谁知道|推荐|哪款|好用吗|靠谱吗|值得|怎么买|怎么弄|怎么学|怎么用|"
+    r"报错|失败|找不到|用不了|不行|教程|怎么选|区别|支持|能用吗|能吗|吗(?:$|[，,。！!])")
+# 玩梗、反问、吐槽、附和：不是真提问，直接过滤
+RHETORIC_RE = re.compile(
+    r"真的假的|真的吗|假的吧|不会吧|不是吧|怎么可能|笑死|绷不住|典中典|就这|这也行|这也能|这都要|"
+    r"你怎么不|谁不会|谁不知道|你猜|我笑了|啊这|呵呵|离谱|太离谱|同问|蹲一个|有人吗|怎么说呢|怎么说|"
+    r"又在|还敢|谁还|不就|难道|不香吗|没有必要|不该|活该|我服了|绝了|哈哈")
+
+
+def help_score(text):
+    """求助句式命中数：用来给评论提问加权重（真的在问怎么用/求推荐/有没有/哪里找）。"""
+    return len(set(HELP_RE.findall(text or "")))
 
 
 def to_int(s):
@@ -156,6 +171,8 @@ def is_question(text):
     if len(re.sub(r"[\W_]+", "", t)) < 4:
         return False
     if NOISE_RE.search(t):
+        return False
+    if RHETORIC_RE.search(t):
         return False
     has_qmark = bool(re.search(r"[?？]", t))
     if has_qmark:
@@ -233,8 +250,10 @@ def main():
             txt = clean_comment(c.get("text", ""))
             if not is_question(txt):
                 continue
+            help_n = help_score(txt)
             questions.append({
                 "text": txt, "author": c.get("author", ""), "like": to_int(c.get("like")),
+                "help": help_n,
                 "note_title": t, "note_url": note.get("url", ""), "note_author": note.get("author", ""),
                 "note_like": nt_like, "keyword": note.get("keyword", ""),
             })
@@ -246,7 +265,7 @@ def main():
                     rel_map.setdefault(w, set()).add(kw)
     # 去重评论提问
     seen, q_uniq = set(), []
-    for q in sorted(questions, key=lambda x: (x["like"], x["note_like"]), reverse=True):
+    for q in sorted(questions, key=lambda x: (x["like"] + 15 * x.get("help", 0), x["like"], x["note_like"]), reverse=True):
         k = re.sub(r"[\s，,。.?？!！]+", "", q["text"].lower())
         if k in seen:
             continue

@@ -29,7 +29,7 @@ AI_RE = re.compile(
 
 CAT = {"ai": "AI/科技", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu_questions": "知乎提问",
        "bili_comments": "B站评论", "xiaobai_watch": "小白在看", "benchmarks": "对标池", "zhihu": "知乎", "bilibili": "B站热门",
-       "ai_video": "AI视频", "x": "X/推特"}
+       "ai_video": "AI视频", "x": "X/推特", "x_zh": "X/推特", "x_en": "X/推特"}
 
 
 def fmt_count(n):
@@ -287,6 +287,65 @@ def latest_intel(day):
     return alt if alt.exists() else None
 
 
+DATE_FILE_RE = re.compile(r"^topics-(\d{4}-\d{2}-\d{2})\.json$")
+
+
+def _diff_key(sid, title):
+    t = re.sub(r"[\s，,。.!！?？·\-—:：;；、]+", "", str(title or "").lower())
+    return (sid or "", t)
+
+
+def prev_topics_doc(day):
+    """找 day 之前最近的一份 topics-*.json（没有就返回 (None, None)）。"""
+    dates = []
+    for p in BASE.glob("topics-*.json"):
+        m = DATE_FILE_RE.match(p.name)
+        if m and m.group(1) < day:
+            dates.append(m.group(1))
+    for d in sorted(dates, reverse=True):
+        try:
+            return d, json.loads((BASE / f"topics-{d}.json").read_text(encoding="utf-8"))
+        except Exception:
+            continue
+    return None, None
+
+
+def apply_daily_diff(day, sections):
+    """每日新旧对比：今天有、昨天没有的标 new=True；昨天有、今天没有的收进 dropped_items。"""
+    pdate, prev = prev_topics_doc(day)
+    if not prev:
+        return None
+    prev_items, prev_keys = [], set()
+    for sec in prev.get("sections") or []:
+        sid = sec.get("id") or ""
+        for it in sec.get("items") or []:
+            if it.get("placeholder"):
+                continue
+            k = _diff_key(sid, it.get("title"))
+            if k in prev_keys:
+                continue
+            prev_keys.add(k)
+            prev_items.append((sid, it))
+    today_keys = set()
+    new_n = 0
+    for sec in sections:
+        sid = sec.get("id") or ""
+        for it in sec.get("items") or []:
+            if it.get("placeholder"):
+                continue
+            k = _diff_key(sid, it.get("title"))
+            today_keys.add(k)
+            if k not in prev_keys:
+                it["new"] = True
+                new_n += 1
+    dropped = []
+    for sid, it in prev_items:
+        if _diff_key(sid, it.get("title")) not in today_keys:
+            dropped.append({"title": it.get("title", ""), "link": it.get("link", ""), "section": sid})
+    return {"prev_date": prev.get("date") or pdate or "", "new": new_n, "dropped": len(dropped),
+            "dropped_items": dropped[:80]}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default=dt.datetime.now().strftime("%Y-%m-%d"))
@@ -478,7 +537,11 @@ def main():
         }
 
     # X / 推特精选：AI 大佬 / 热门 / 应用落地 / 高互动（muse-xkit 搜索 + FxEmbed 核对）
-    x_items = []
+    # 按语言分成两块：中文一块、英文一块（有 ≥2 个中文字符算中文）
+    def x_lang(text):
+        return "zh" if len(re.findall(r"[\u4e00-\u9fff]", text or "")) >= 2 else "en"
+
+    x_pool = {"zh": [], "en": []}
     for it in (x_raw.get("items") or []):
         text = re.sub(r"\s+", " ", it.get("text") or "").strip()
         if not text:
@@ -488,26 +551,31 @@ def main():
         heat = f"X @{it.get('handle','')} · 赞 {fmt_count(it.get('likes', 0))} · 浏览 {fmt_count(it.get('views', 0))}"
         if it.get("followers"):
             heat += f" · 粉丝 {fmt_count(it.get('followers'))}"
-        x_items.append({
+        x_pool[x_lang(text)].append({
             "title": title, "link": it.get("url", ""),
             "heat": heat,
             "angle": breakdown_text(title) if cats and "应用落地" in cats else "",
             "tag": " · ".join(cats[:2]) if cats else "X/推特",
         })
-    x_section = None
+    x_items = x_pool["zh"] + x_pool["en"]
+    x_sections = []
     if x_items:
         th = x_raw.get("thresholds") or {}
         elite = x_raw.get("elite_handles") or []
-        x_section = {
-            "id": "x",
-            "title": "X / 推特精选",
-            "note": "muse-xkit 搜索（话题词 + 应用向词）+ EGO 浏览器读 AI 大佬主页最近推文（无 EGO 时回退 muse-xkit `from:` 搜索）+ FxEmbed 核对。只收四类：①AI 大佬（白名单：" + "、".join("@" + h for h in elite[:10]) + ("…" if len(elite) > 10 else "") + "）；"
-                    f"②AI 热门（赞 ≥ {th.get('high_likes', 2000)} 或浏览 ≥ {th.get('high_views', 300000)}）；"
-                    f"③AI 应用与落地（正文含应用/教程/工作流/工具/Agent 等关键词；非大佬账号需赞 ≥ {th.get('app_min_likes', 80)} 且粉丝 ≥ {th.get('min_followers', 2000)}）；"
-                    f"④高互动（非大佬账号需赞 ≥ {th.get('min_likes', 200)} 且粉丝 ≥ {th.get('min_followers', 2000)}）。"
-                    f"已过滤纯链接、过短、非 AI 内容、营销/收藏向水文；每个作者最多 {th.get('max_per_author', 2)} 条；只留近 7 天；按 赞 + 3×转发 + 浏览/200 排序。推文是第三方观点，不是事实。",
-            "items": x_items,
-        }
+        x_note = ("muse-xkit 搜索（话题词 + 应用向词）+ EGO 浏览器读 AI 大佬主页最近推文（无 EGO 时回退 muse-xkit `from:` 搜索）+ FxEmbed 核对。只收四类：①AI 大佬（白名单：" + "、".join("@" + h for h in elite[:10]) + ("…" if len(elite) > 10 else "") + "）；"
+                  f"②AI 热门（赞 ≥ {th.get('high_likes', 2000)} 或浏览 ≥ {th.get('high_views', 300000)}）；"
+                  f"③AI 应用与落地（正文含应用/教程/工作流/工具/Agent 等关键词；非大佬账号需赞 ≥ {th.get('app_min_likes', 80)} 且粉丝 ≥ {th.get('min_followers', 2000)}）；"
+                  f"④高互动（非大佬账号需赞 ≥ {th.get('min_likes', 200)} 且粉丝 ≥ {th.get('min_followers', 2000)}）。"
+                  f"已过滤纯链接、过短、非 AI 内容、营销/收藏向水文、黑名单账号；每个作者最多 {th.get('max_per_author', 2)} 条；只留近 7 天；按 赞 + 3×转发 + 浏览/200 排序。推文是第三方观点，不是事实。")
+        for key, sid, suffix in (("zh", "x_zh", "中文"), ("en", "x_en", "英文")):
+            if not x_pool[key]:
+                continue
+            x_sections.append({
+                "id": sid,
+                "title": f"X / 推特精选 · {suffix}",
+                "note": x_note + f" 本板块只列{suffix}推文。",
+                "items": x_pool[key],
+            })
     # 6) 小白在问：百度 / B站 / 抖音 搜索下拉词聚合
     Q_PLAT = {"baidu": "百度", "bilibili": "B站", "douyin": "抖音"}
     q_items = []
@@ -574,6 +642,7 @@ def main():
             "title": "小红书 · 小白在问",
             "note": f"小红书搜了 {len(xhs_raw.get('keywords_done') or [])}/{len(xhs_raw.get('keywords') or [])} 个 AI 关键词，点开 {xhs_raw.get('notes_total', 0)} 篇笔记读评论，"
                     f"共 {xhs_raw.get('comments_total', 0)} 条评论 → 筛出 {len(xhs_questions)} 条评论提问、{len(xhs_titles)} 条问题式帖子标题和 {len(xhs_related)} 个“大家都在搜”。"
+                    f"已过滤玩梗/反问/附和，按“点赞 + 求助句式”排序（怎么用、求推荐、有没有、哪里找等权重更高）。"
                     f"评论是用户原话、不是事实；点标题回原帖/搜索结果核实。",
             "items": xhs_items,
         }
@@ -628,6 +697,7 @@ def main():
             "title": "B站 · 小白在问",
             "note": f"B站搜了 {len(bili_c_raw.get('keywords_done') or [])}/{len(bili_c_raw.get('keywords') or [])} 个 AI 关键词，打开 {bili_c_raw.get('videos_total', 0)} 个视频，"
                     f"读 {bili_c_raw.get('comments_total', 0)} 条评论（含回复）→ 筛出 {len(bili_c_questions)} 条提问，取前 {len(bili_c_items)} 条。"
+                    f"已过滤玩梗/反问/附和，按“点赞 + 求助句式”排序（怎么用、求推荐、有没有、哪里找等权重更高）。"
                     f"评论是用户原话、不是事实；点标题回视频页核实。",
             "items": bili_c_items,
         }
@@ -754,28 +824,64 @@ def main():
     # 7.8) 对标池（可选）：按你在 benchmark-accounts.json / config 里加的博主主页抓最近作品；默认空 = 不出现
     bench_items = []
     bench_accounts = bench_raw.get("accounts") or []
+    bench_per = max(1, min(20, int(CFG.get("benchmark_per_account", 6) or 6)))
+    bench_max_age = max(0, int(CFG.get("benchmark_max_age_days", 0) or 0))
+    today_date = dt.date.fromisoformat(day) if re.match(r"^\d{4}-\d{2}-\d{2}$", day or "") else dt.date.today()
+
+    def bench_age_days(extra):
+        """从 extra（如 “弹幕 123 · 3天前” / “2026-12-20”）里解析作品发布距今天数；解析不出返回 None。"""
+        s = str(extra or "")
+        m = re.search(r"(\d{4})-(\d{2})-(\d{2})", s)
+        if m:
+            try:
+                return (today_date - dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))).days
+            except Exception:
+                return None
+        m = re.search(r"(\d+)\s*天前", s)
+        if m:
+            return int(m.group(1))
+        if "昨天" in s:
+            return 1
+        if "前天" in s:
+            return 2
+        if "小时前" in s or "分钟前" in s or "刚刚" in s:
+            return 0
+        return None
+
+    bench_dropped_age = 0
     for acc in bench_accounts:
         if not acc.get("ok"):
             continue
         plat = {"bilibili": "B站", "zhihu": "知乎", "xiaohongshu": "小红书", "x": "X"}.get(acc.get("platform"), acc.get("platform") or "")
         name = acc.get("name") or ""
-        for it in sorted(acc.get("items") or [], key=lambda x: int(x.get("metric") or 0), reverse=True)[:6]:
+        kept_n = 0
+        for it in sorted(acc.get("items") or [], key=lambda x: int(x.get("metric") or 0), reverse=True):
             title = re.sub(r"\s+", " ", it.get("title") or "").strip()
             if not title:
                 continue
+            if bench_max_age > 0:
+                age = bench_age_days(it.get("extra"))
+                if age is not None and age > bench_max_age:
+                    bench_dropped_age += 1
+                    continue
             heat = f"{plat} · {name} · {it.get('metric_name') or '赞'} {fmt_count(it.get('metric', 0))}".strip(" ·")
             if it.get("extra"):
                 heat += f" · {str(it.get('extra'))[:36]}"
             bench_items.append({"title": title if len(title) <= 100 else title[:100].rstrip() + "…",
                                 "link": it.get("url", ""), "heat": heat,
                                 "angle": breakdown_text(title), "tag": "对标作品"})
+            kept_n += 1
+            if kept_n >= bench_per:
+                break
     bench_section = None
     if bench_items:
         ok_n = sum(1 for a in bench_accounts if a.get("ok"))
+        win_txt = (f"只看最近 {bench_max_age} 天（有发布日期的平台才过滤，目前是 B站；超期已过滤 {bench_dropped_age} 条）"
+                   if bench_max_age > 0 else "不限发布时间")
         bench_section = {
             "id": "benchmarks",
             "title": "对标池",
-            "note": f"你在配置里加的博主最近作品（手动配置的对标账号，当前 {ok_n}/{len(bench_accounts)} 个账号抓到，按互动数排序，每个账号最多 6 条）。"
+            "note": f"你在配置里加的博主最近作品（手动配置的对标账号，当前 {ok_n}/{len(bench_accounts)} 个账号抓到，按互动数排序，每个账号最多 {bench_per} 条，{win_txt}）。"
                     f"没配置账号时不显示这个板块；配置方法见 README 的“对标池”。标题特征/钩子为规则拆解。",
             "items": bench_items,
         }
@@ -797,8 +903,8 @@ def main():
         sections.append(bench_section)
     if q_section:
         sections.append(q_section)
-    if x_section:
-        sections.append(x_section)
+    for xs in x_sections:
+        sections.append(xs)
     if xhs_section:
         sections.append(xhs_section)
     if zhihu_q_section:
@@ -810,6 +916,8 @@ def main():
         sections.append(bili_hot_section)
     if bili_c_section:
         sections.append(bili_c_section)
+    # 每日新旧对比：和上一份 topics-*.json 比“新上榜 / 掉榜”
+    diff_info = apply_daily_diff(day, sections)
     parts = [f"TrendRadar 10 平台（已去掉今日头条）{total_hits} 条榜单标题",
              f"intel-radar 免费源 {intel.get('stats', {}).get('items', 0)} 条"]
     if bili_ch.get("ok"):
@@ -827,7 +935,7 @@ def main():
     if bench_items:
         parts.append(f"对标池 {len(bench_items)} 条（手动配置的博主作品）")
     if x_items:
-        parts.append(f"X/推特 {len(x_items)} 条热帖")
+        parts.append(f"X/推特 {len(x_items)} 条热帖（中文 {len(x_pool['zh'])} / 英文 {len(x_pool['en'])}）")
     # 关键词参考：今日热词（下拉词前 12 + 今日内容高频词）+ 可改的行业词表
     kw_hot = [{"word": it["title"], "from": "下拉词"} for it in q_items[:12]]
     vocab = ["AI", "DeepSeek", "Claude", "ChatGPT", "GPT", "Agent", "PPT", "视频", "绘画", "论文", "副业", "提示词",
@@ -862,6 +970,8 @@ def main():
             "x_json": str(x_path) if x_path.exists() else "", "x_items": len(x_items),
         },
     }
+    if diff_info:
+        doc["diff"] = diff_info
     out = Path(args.out) if args.out else (BASE / f"topics-{day}.json")
     out.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
     print("WROTE", out, "AI", len(ai_items), "questions", q_match_count, "xhs_questions", len(xhs_items),

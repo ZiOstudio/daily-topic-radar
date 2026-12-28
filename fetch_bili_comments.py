@@ -144,6 +144,21 @@ QUESTION_RE = re.compile(
     r"[?？]|怎么|为什么|如何|哪些|哪个|哪里|在哪|有没有|能不能|可不可以|可以吗|行不行|是不是|请问|求推荐|求问|求助|想问|问一下|多少|谁有|谁知道|吗(?:$|[，,。！!])")
 BLACK_START = re.compile(r"^(?:我觉得|确实|作为|之前|一直|我也是|这个|它|那|可以|对|好|哈哈|有对应|看完|不是|学习过程中|AI不要太|这么好的|真假的|这很多|看看我|这评论区|会了吗|这么干|这类视频|你干了啥|自己破解|中转站|港卡|这说的)")
 NOISE_RE = re.compile(r"(月入|月支出|考你|不开充电|活人|中转站|自营号池|https?://|www\.|加我|私信我|这很多吗|也就几毛钱)")
+# 求助/真问题信号：命中越多，排序权重越高（加在点赞数上）
+HELP_RE = re.compile(
+    r"求推荐|求问|求助|想问|问一下|请问|有没有|能不能|可不可以|可以吗|行不行|是不是|怎么|如何|为什么|咋|"
+    r"哪些|哪个|哪里|在哪|多少|谁有|谁知道|推荐|哪款|好用吗|靠谱吗|值得|怎么买|怎么弄|怎么学|怎么用|"
+    r"报错|失败|找不到|用不了|不行|教程|怎么选|区别|支持|能用吗|能吗|吗(?:$|[，,。！!])")
+# 玩梗、反问、吐槽、附和：不是真提问，直接过滤
+RHETORIC_RE = re.compile(
+    r"真的假的|真的吗|假的吧|不会吧|不是吧|怎么可能|笑死|绷不住|典中典|就这|这也行|这也能|这都要|"
+    r"你怎么不|谁不会|谁不知道|你猜|我笑了|啊这|呵呵|离谱|太离谱|同问|蹲一个|有人吗|怎么说呢|怎么说|"
+    r"又在|还敢|谁还|不就|难道|不香吗|没有必要|不该|活该|我服了|绝了|哈哈")
+
+
+def help_score(text):
+    """求助句式命中数：用来给评论提问加权重（真的在问怎么用/求推荐/有没有/哪里找）。"""
+    return len(set(HELP_RE.findall(text or "")))
 
 
 def is_question(text):
@@ -153,6 +168,8 @@ def is_question(text):
     if len(re.sub(r"[\W_]+", "", t)) < 4:
         return False
     if NOISE_RE.search(t) or BLACK_START.match(t):
+        return False
+    if RHETORIC_RE.search(t):
         return False
     has_qmark = bool(re.search(r"[?？]", t))
     if has_qmark:
@@ -183,12 +200,14 @@ def build_doc(scraper, day, keywords, started):
             if k in seen:
                 continue
             seen.add(k)
+            help_n = help_score(txt)
             questions.append({
                 "text": txt, "like": int(c.get("like") or 0), "author": c.get("author", ""),
+                "help": help_n,
                 "is_sub": bool(c.get("is_sub")), "video_title": vtitle,
                 "video_url": v.get("url", ""), "bvid": v.get("bvid", ""), "keyword": v.get("keyword", ""),
             })
-    questions.sort(key=lambda x: x["like"], reverse=True)
+    questions.sort(key=lambda x: (x["like"] + 15 * x.get("help", 0), x["like"]), reverse=True)
     return {
         "day": day,
         "generated_at": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),

@@ -39,6 +39,8 @@ DEFAULTS = {
     "x_high_likes": 2000,
     "x_high_views": 300000,
     "x_app_min_likes": 80,
+    # X 黑名单：这些账号（不写 @、不分大小写）的推文一律不进 X / 推特精选
+    "x_block_handles": [],
     # 有 ego-browser 且 X 空间已登录时，优先用 EGO 读大佬主页最近推文；没有就回退 muse-xkit from: 搜索
     "x_elite_via_ego": True,
     # 可选：小红书“小白在问”（需要本机 ego 浏览器已登录小红书；依赖 ego-browser CLI）
@@ -65,6 +67,9 @@ DEFAULTS = {
     # 可选：对标池（博主主页列表；留空 = 不启用）。也可在数据目录放 benchmark-accounts.json 覆盖
     # 每项：{"platform": "bilibili|zhihu|xiaohongshu", "name": "显示名", "url": "博主主页链接", "tab": "answers|posts"}
     "benchmark_accounts": [],
+    # 对标池展示：每个账号最多显示几条、只看最近几天（0 = 不限；只对有发布日期的平台生效，目前是 B站）
+    "benchmark_per_account": 6,
+    "benchmark_max_age_days": 0,
 }
 
 

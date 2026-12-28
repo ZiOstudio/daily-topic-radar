@@ -21,7 +21,7 @@ BASE = Path(CFG["data_dir"])
 MIRROR_DIR = (CFG.get("mirror_dir") or "").strip()
 CAT = {"ai": "AI/科技", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu_questions": "知乎提问",
        "bili_comments": "B站评论", "xiaobai_watch": "小白在看", "benchmarks": "对标池", "zhihu": "知乎", "bilibili": "B站热门",
-       "ai_video": "AI视频", "x": "X/推特"}
+       "ai_video": "AI视频", "x": "X/推特", "x_zh": "X/推特", "x_en": "X/推特"}
 # 哪些板块的选题带“已采纳”按钮（小白在看/小白在问 + 可选对标池）
 ADOPT_SECTIONS = {"questions", "xhs_questions", "zhihu_questions", "bili_comments", "xiaobai_watch", "benchmarks"}
 # 按钮图标（内联 SVG，用 currentColor 跟着文字变色）
@@ -315,6 +315,8 @@ def render_html(docs, weekly):
                     tags.append(f'<span class="pill heat">{esc(it["heat"])}</span>')
                 if it.get("tag"):
                     tags.append(f'<span class="pill tag">{esc(it["tag"])}</span>')
+                if it.get("new"):
+                    tags.append('<span class="pill new">新上榜</span>')
                 angle = f'<div class="angle">可写切口：{esc(it["angle"])}</div>' if it.get("angle") else ""
                 adopt_html = ""
                 if sid in ADOPT_SECTIONS and not it.get("placeholder"):
@@ -333,10 +335,23 @@ def render_html(docs, weekly):
                 )
             note = f'<p class="sec-note">{esc(sec["note"])}</p>' if sec.get("note") else ""
             secs.append(f'<section class="block" data-section="{esc(sec.get("id", ""))}"><h2>{esc(sec.get("title", ""))}</h2>{note}<ol class="items">{"".join(items)}</ol></section>')
+        diff = d.get("diff") or {}
+        diff_html = ""
+        if diff:
+            diff_html = (f'<div class="diff-note">较昨日（{esc(diff.get("prev_date", ""))}）：新上榜 <b>{int(diff.get("new", 0))}</b> 条'
+                         f' · 掉榜 <b>{int(diff.get("dropped", 0))}</b> 条</div>')
+            dropped = diff.get("dropped_items") or []
+            if dropped:
+                lis = "".join(
+                    "<li>" + (f'<a href="{esc(x.get("link", ""))}" target="_blank" rel="noopener">{esc(x.get("title", ""))}</a>'
+                             if x.get("link") else esc(x.get("title", ""))) + "</li>"
+                    for x in dropped[:60]
+                )
+                diff_html += f'<details class="dropped"><summary>看昨天掉榜的 {len(dropped)} 条</summary><ol>{lis}</ol></details>'
         blocks.append(
             f'<div class="day" data-date="{esc(d["date"])}" style="display:{"block" if di == 0 else "none"}">'
             f'<div class="day-head"><h1>{esc(d["date"])} 选题清单</h1><div class="updated">{esc(d.get("updated", ""))}</div></div>'
-            f'<p class="note">{esc(d.get("note", ""))}</p>{"".join(secs)}</div>'
+            f'<p class="note">{esc(d.get("note", ""))}</p>{diff_html}{"".join(secs)}</div>'
         )
     # 周榜
     cats = []
@@ -375,10 +390,10 @@ def render_html(docs, weekly):
     ai_count = len((latest.get("sections") or [{}])[0].get("items", []))
     sec_labels = {"ai": "AI / 科技热题", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu_questions": "知乎提问",
                   "bili_comments": "B站评论提问", "xiaobai_watch": "小白在看", "benchmarks": "对标池", "zhihu": "知乎 Top10", "bilibili": "B站热门",
-                  "ai_video": "B站热搜词", "x": "X / 推特"}
+                  "ai_video": "B站热搜词", "x": "X / 推特", "x_zh": "X · 中文", "x_en": "X · 英文"}
     sec_short = {"ai": "AI科技", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu_questions": "知乎提问",
                  "bili_comments": "B站评论", "xiaobai_watch": "小白在看", "benchmarks": "对标池", "zhihu": "知乎", "bilibili": "B站热门",
-                 "ai_video": "B站热搜", "x": "X推特"}
+                 "ai_video": "B站热搜", "x": "X推特", "x_zh": "X中文", "x_en": "X英文"}
     latest_secs = [s for s in latest.get("sections", []) if s.get("id")]
     plat_sub = " · ".join(sec_short.get(s.get("id"), s.get("title", "")) for s in latest_secs)
     stat_cards = (

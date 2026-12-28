@@ -158,6 +158,15 @@ ol.items{list-style:none;margin:0;padding:0}.item{display:flex;gap:13px;padding:
 .pill{display:inline-block;font-size:11.5px;border-radius:999px;padding:2px 10px;line-height:1.75;border:1px solid transparent}
 .pill.heat{background:rgba(0,0,0,.06);color:#0b0b0d;border-color:rgba(0,0,0,.06);font-weight:600}
 .pill.tag{background:rgba(0,0,0,.03);color:#5c5c61;border-color:rgba(0,0,0,.05)}
+.pill.new{background:#0b0b0d;color:#fff;border-color:#0b0b0d;font-weight:600}
+.diff-note{font-size:12.5px;color:var(--muted);margin:-8px 0 12px}
+.diff-note b{color:var(--ink)}
+.dropped{margin:-4px 0 14px;font-size:12.5px;color:var(--muted)}
+.dropped summary{cursor:pointer;width:fit-content}
+.dropped summary:hover{color:var(--ink)}
+.dropped ol{margin:8px 0 0;padding:8px 12px 8px 32px;background:rgba(255,255,255,.6);border:1px solid rgba(0,0,0,.06);border-radius:14px;line-height:1.8}
+.dropped li{padding:1px 0}
+.dropped a{color:var(--ink)}.dropped a:hover{text-decoration:underline;text-underline-offset:3px}
 .angle{color:var(--muted);font-size:12.8px;margin-top:6px;line-height:1.68;padding-left:9px;border-left:2px solid rgba(0,0,0,.16)}
 .weekly-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:flex-start;margin:8px 0 8px}
 .week-title{font-size:26px;font-weight:720;letter-spacing:-.02em;margin:0 0 4px}
@@ -258,7 +267,7 @@ let ADOPTED = {};
   const wc = document.querySelector('#weeklyFilters .chip');
   if (wc) activeWeeklyCat = wc.getAttribute('data-cat');
 })();
-const SECTION_LABEL = {"ai":"AI / 科技热题","questions":"小白在问","xhs_questions":"小红书提问","zhihu_questions":"知乎提问","bili_comments":"B站评论","xiaobai_watch":"小白在看","benchmarks":"对标池","zhihu":"知乎 Top10","bilibili":"B站热门","ai_video":"B站热搜词","x":"X / 推特"};
+const SECTION_LABEL = {"ai":"AI / 科技热题","questions":"小白在问","xhs_questions":"小红书提问","zhihu_questions":"知乎提问","bili_comments":"B站评论","xiaobai_watch":"小白在看","benchmarks":"对标池","zhihu":"知乎 Top10","bilibili":"B站热门","ai_video":"B站热搜词","x":"X / 推特","x_zh":"X / 推特 · 中文","x_en":"X / 推特 · 英文"};
 
 function applyFilters(){
   const q = (document.getElementById('searchBox').value || '').trim().toLowerCase();
