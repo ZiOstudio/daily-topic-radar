@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """[INPUT] 配置（radar_config.py）里的 data_dir/port；数据目录下的 index.html、topics-*.json、health-latest.json 与 adopted.json（已采纳记录）
-[OUTPUT] 本机 http://127.0.0.1:<port>/ 页面服务：/api/version 给页面轮询自动刷新；/api/health 返回数据源自检；GET/POST /api/adopted 读写“已采纳”标记（adopted.json）
+[OUTPUT] 本机 http://127.0.0.1:<port>/ 页面服务：/api/version 给页面轮询自动刷新；/api/health 返回数据源自检；GET/POST /api/adopted 读写“已采纳”标记；/api/topics[?date=]、/api/dates 给别的 Agent 读清单；/feed.xml 最新清单 RSS
 [POS] 桌面快捷方式调起的本地服务；只监听 127.0.0.1、只改数据目录下的 adopted.json（记录采纳时间）；端口被占用时自动换下一个可用端口
 [PROTOCOL] 变更时更新此头部，然后检查 AGENTS.md
 """
@@ -9,11 +9,14 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import re
 import threading
 import urllib.request
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+from xml.sax.saxutils import escape as xml_escape
 
 from radar_config import CFG
 
@@ -23,6 +26,7 @@ PREFERRED_PORT = int(CFG.get("port", 8765))
 NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 ADOPTED_PATH = BASE / "adopted.json"
 _ADOPT_LOCK = threading.Lock()
+DATE_FILE_RE = re.compile(r"^topics-(\d{4}-\d{2}-\d{2})\.json$")
 
 
 def load_adopted():
@@ -46,6 +50,66 @@ def build_version():
     return str(max((p.stat().st_mtime_ns for p in files if p.exists()), default=0))
 
 
+def topics_files():
+    return sorted([p for p in BASE.glob("topics-*.json") if DATE_FILE_RE.match(p.name)], reverse=True)
+
+
+def load_topics(date=None):
+    if date:
+        if not re.match(r"^\d{4}-\d{2}-\d{2}$", date):
+            return None
+        p = BASE / f"topics-{date}.json"
+    else:
+        files = topics_files()
+        p = files[0] if files else None
+    if not p or not p.exists():
+        return None
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+
+def rss_feed(port):
+    """最新一天清单的 RSS 2.0：给别的 Agent / RSS 阅读器直接读。"""
+    doc = load_topics()
+    if not doc:
+        return None
+    link = f"http://{HOST}:{port}/"
+    items = []
+    for sec in doc.get("sections", []):
+        for it in sec.get("items", []):
+            if it.get("placeholder"):
+                continue
+            title = (it.get("title") or "").strip()
+            if not title:
+                continue
+            ilink = (it.get("link") or link).strip()
+            desc = " · ".join([x for x in (sec.get("title") or "", it.get("heat") or "", it.get("tag") or "") if x])
+            items.append((title, ilink, desc))
+    try:
+        d = dt.datetime.strptime(doc.get("date") or "", "%Y-%m-%d")
+        pub = d.replace(hour=8, minute=30, tzinfo=dt.timezone(dt.timedelta(hours=8)))
+    except Exception:
+        pub = dt.datetime.now().astimezone()
+    rfc = pub.strftime("%a, %d %b %Y %H:%M:%S %z")
+    out = ['<?xml version="1.0" encoding="UTF-8"?>', '<rss version="2.0"><channel>',
+           f'<title>每日选题雷达 · {xml_escape(doc.get("date") or "")}</title>',
+           f'<link>{xml_escape(link)}</link>',
+           '<description>每日选题雷达最新清单（只列清单与链接，不替你挑题）</description>',
+           '<language>zh-CN</language>', f'<lastBuildDate>{rfc}</lastBuildDate>']
+    for title, ilink, desc in items[:120]:
+        out.append('<item>')
+        out.append(f'<title>{xml_escape(title)}</title>')
+        out.append(f'<link>{xml_escape(ilink)}</link>')
+        out.append(f'<guid isPermaLink="false">{xml_escape(ilink or title)}</guid>')
+        out.append(f'<description>{xml_escape(desc)}</description>')
+        out.append(f'<pubDate>{rfc}</pubDate>')
+        out.append('</item>')
+    out.append('</channel></rss>')
+    return "\n".join(out)
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(BASE), **kwargs)
@@ -62,7 +126,9 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        path = self.path.split("?", 1)[0]
+        parsed = urlparse(self.path)
+        path = parsed.path
+        qs = parse_qs(parsed.query)
         if path == "/api/version":
             body = json.dumps({
                 "version": build_version(),
@@ -81,6 +147,31 @@ class Handler(SimpleHTTPRequestHandler):
             with _ADOPT_LOCK:
                 data = load_adopted()
             self._send_json(200, json.dumps({"items": data}, ensure_ascii=False).encode("utf-8"))
+            return
+        if path in ("/api/topics", "/api/topics/latest"):
+            date = (qs.get("date") or [None])[0]
+            doc = load_topics(date)
+            if doc is None:
+                self._send_json(404, b'{"error":"topics not found"}')
+                return
+            self._send_json(200, json.dumps(doc, ensure_ascii=False).encode("utf-8"))
+            return
+        if path == "/api/dates":
+            dates = [{"date": DATE_FILE_RE.match(p.name).group(1)} for p in topics_files()]
+            self._send_json(200, json.dumps({"dates": dates}, ensure_ascii=False).encode("utf-8"))
+            return
+        if path in ("/feed.xml", "/rss.xml"):
+            port = self.server.server_address[1] if getattr(self, "server", None) and getattr(self.server, "server_address", None) else PREFERRED_PORT
+            xml = rss_feed(port)
+            if not xml:
+                self._send_json(404, b'{"error":"no topics"}')
+                return
+            body = xml.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/rss+xml; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
             return
         super().do_GET()
 

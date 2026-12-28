@@ -53,6 +53,25 @@ def num_value(s):
     elif u in ("千", "k"):
         n *= 1000
     return int(n)
+
+
+def median_value(vals):
+    vs = sorted(v for v in vals if v is not None)
+    if not vs:
+        return 0
+    n = len(vs)
+    return vs[n // 2] if n % 2 else (vs[n // 2 - 1] + vs[n // 2]) / 2
+
+
+def boom_text(vals):
+    """爆款倍数 = 最高 ÷ 中位数（借鉴懒大王实验室的“爆款倍数”口径）。"""
+    if not vals:
+        return ""
+    mx = max(vals)
+    med = median_value(vals)
+    if med <= 0:
+        return f"最高 {fmt_count(mx)}"
+    return f"最高 {fmt_count(mx)} / 中位 {fmt_count(med)}（{mx / med:.1f}×）"
 ANGLES = {
     "anthropic_books": "AI 公司为什么抢旧书？数据授权、版权与“销毁”到底怎么回事？写前先核 850/851 吨等数字和原始报道。",
     "anthropic_panama": "Anthropic 最新动作是什么、对中国 AI 公司有什么影响；先看原文，别只看标题。",
@@ -545,6 +564,7 @@ def main():
     # 7.7) 小白在看：各平台高赞内容（小红书高赞笔记 / 知乎高赞回答与文章 / B站高赞视频与高赞评论）
     watch_items = []
     watch_xhs_n = watch_zh_n = watch_bv_n = watch_bc_n = 0
+    xhs_likes, zh_votes, bv_likes, bc_likes = [], [], [], []
     watch_seen = set()
     # 小红书高赞笔记
     for n in sorted(xhs_raw.get("notes") or [], key=lambda x: num_value(x.get("like")), reverse=True):
@@ -557,6 +577,7 @@ def main():
                             "heat": f"小红书 · 赞 {fmt_count(like)} · {n.get('author', '')}".strip(" ·"),
                             "angle": "", "tag": "高赞笔记"})
         watch_xhs_n += 1
+        xhs_likes.append(like)
         if watch_xhs_n >= 8:
             break
     # 知乎高赞回答 / 高赞文章
@@ -570,6 +591,7 @@ def main():
                             "heat": f"知乎{'文章' if is_article else '回答'} · 赞同 {fmt_count(a.get('votes', 0))} · {a.get('author', '')}".strip(" ·"),
                             "angle": "", "tag": "高赞文章" if is_article else "高赞回答"})
         watch_zh_n += 1
+        zh_votes.append(int(a.get("votes") or 0))
         if watch_zh_n >= 8:
             break
     # B站高赞视频
@@ -584,6 +606,7 @@ def main():
                             "heat": f"B站视频 · 点赞 {fmt_count(v.get('like', 0))} · 播放 {fmt_count(v.get('view', 0))} · {v.get('owner', '')}".strip(" ·"),
                             "angle": "", "tag": "高赞视频"})
         watch_bv_n += 1
+        bv_likes.append(int(v.get("like") or 0))
         if watch_bv_n >= 4:
             break
     # B站高赞评论（跳过带链接/广告和已经进了“评论提问”的原句）
@@ -611,16 +634,25 @@ def main():
                             "heat": f"B站评论 · 赞 {fmt_count(like)} · 来自《{vtitle[:24]}》",
                             "angle": "", "tag": "高赞评论"})
         watch_bc_n += 1
+        bc_likes.append(like)
         if watch_bc_n >= 6:
             break
     watch_section = None
     if watch_items:
+        boom = "；".join(x for x in [
+            f"小红书 {boom_text(xhs_likes)}" if xhs_likes else "",
+            f"知乎 {boom_text(zh_votes)}" if zh_votes else "",
+            f"B站视频 {boom_text(bv_likes)}" if bv_likes else "",
+            f"B站评论 {boom_text(bc_likes)}" if bc_likes else "",
+        ] if x)
         watch_section = {
             "id": "xiaobai_watch",
             "title": "小白在看",
             "note": f"各平台高赞内容（笔记 / 回答 / 视频 / 评论）。和“小白在问”（需求线索）分开：这里列 AI 领域已经拿到高赞的内容（供给/爆款参考）——"
                     f"小红书 {len(xhs_raw.get('notes') or [])} 篇 AI 笔记取赞最高 {watch_xhs_n} 条、知乎搜索高赞回答/文章取前 {watch_zh_n} 条、"
                     f"B站 {bili_c_raw.get('videos_total', 0)} 个视频取点赞最高 {watch_bv_n} 个 + 高赞评论 {watch_bc_n} 条。"
+                    + (f"爆款倍数（最高 ÷ 中位数）：{boom}。" if boom else "")
+                    +
                     f"高赞说明被传播过，不等于事实、也不一定适合你；点标题回原平台核实。可以拿这里的爆款写法，去回答“小白在问”里的问题。",
             "items": watch_items,
         }
