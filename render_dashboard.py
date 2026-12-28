@@ -24,6 +24,15 @@ CAT = {"ai": "AI/科技", "questions": "小白在问", "xhs_questions": "小红�
        "ai_video": "AI视频", "x": "X/推特"}
 # 哪些板块的选题带“已采纳”按钮（小白在看/小白在问 + 可选对标池）
 ADOPT_SECTIONS = {"questions", "xhs_questions", "zhihu_questions", "bili_comments", "xiaobai_watch", "benchmarks"}
+# 按钮图标（内联 SVG，用 currentColor 跟着文字变色）
+ICON_CHECK = ('<svg viewBox="0 0 16 16" aria-hidden="true">'
+              '<circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.4"/>'
+              '<path d="M5.1 8.25l1.95 1.95 3.9-4.2" fill="none" stroke="currentColor" stroke-width="1.5" '
+              'stroke-linecap="round" stroke-linejoin="round"/></svg>')
+ICON_COPY = ('<svg viewBox="0 0 16 16" aria-hidden="true">'
+             '<rect x="5.6" y="5.6" width="7.4" height="7.4" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/>'
+             '<path d="M10.4 3.4H4.8A1.8 1.8 0 0 0 3 5.2v5.6" fill="none" stroke="currentColor" stroke-width="1.3" '
+             'stroke-linecap="round"/></svg>')
 
 
 def load_health():
@@ -38,25 +47,28 @@ def load_health():
 
 def render_health_strip(h):
     if not h:
-        return ('<div id="healthStrip" class="health-strip"><div class="health-line"><b>数据源自检：</b>'
-                '还没有自检记录（运行 source_health.py 后显示）</div></div>')
+        return ('<div id="healthStrip" class="stat stat-health" onclick="toggleHealth()" title="点击展开/收起源自检明细">'
+                '<div class="stat-label">数据源自检</div><div class="stat-value small">暂无记录</div>'
+                '<div class="stat-sub">运行 source_health.py 后显示</div></div>')
     failed = h.get("failed") or []
     checks = h.get("checks") or []
     n = len(checks)
     t = (h.get("checked_at") or "")[5:16]
     cls = "warn" if failed else "ok"
     if failed:
-        head = f'{len(failed)} 项失效 — {esc("、".join(failed))} · 其余正常 · 检查于 {esc(t)}'
+        value = f'{len(failed)} 项失效'
+        sub = f'检查于 {esc(t)} · 点看哪项失效'
     else:
-        head = f'全部 {n} 项正常 · 检查于 {esc(t)}'
+        value = f'全部 {n} 项正常'
+        sub = f'检查于 {esc(t)} · 点看明细'
     rows = "".join(
-        f'<li class="{"ok" if c.get("ok") else "warn"}"><span>{"✅" if c.get("ok") else "⚠️"}</span> '
+        f'<li class="{"ok" if c.get("ok") else "warn"}"><span class="hm {"ok" if c.get("ok") else "warn"}"></span>'
         f'{esc(c.get("name", ""))} — {esc(c.get("detail", ""))}</li>'
         for c in checks
     )
-    return (f'<div id="healthStrip" class="health-strip {cls}" onclick="toggleHealth()" title="点击展开/收起源自检明细">'
-            f'<div class="health-line"><b>数据源自检：</b>{head}<span class="health-more">明细 ▾</span></div>'
-            f'<ul class="health-detail">{rows}</ul></div>')
+    return (f'<div id="healthStrip" class="stat stat-health {cls}" onclick="toggleHealth()" title="点击展开/收起源自检明细">'
+            f'<div class="stat-label">数据源自检</div><div class="stat-value small">{esc(value)}</div>'
+            f'<div class="stat-sub">{sub}</div><ul class="health-detail">{rows}</ul></div>')
 
 
 def favicon_uri():
@@ -242,7 +254,7 @@ def build_weekly(docs, latest_date):
 
 
 def render_keyword_ref(doc):
-    """页面顶部可展开的“关键词参考”：今日热词 + 行业词表（点词跳必应搜索）。"""
+    """页面顶部可展开的“关键词参考”：今日热词 + 行业词表（点词复制到剪贴板）。"""
     kr = (doc or {}).get("keyword_ref") or {}
     hot = kr.get("today_hot") or []
     inds = kr.get("industries") or []
@@ -257,9 +269,8 @@ def render_keyword_ref(doc):
         word = str(word).strip()
         if not word:
             return ""
-        href = "https://www.bing.com/search?q=" + urllib.parse.quote(word)
-        tip = f' title="{esc(frm)}"' if frm else ""
-        return f'<a class="kw-chip" href="{href}" target="_blank" rel="noopener"{tip}>{esc(word)}</a>'
+        tip = f"{frm} · 点击复制" if frm else "点击复制"
+        return f'<button class="kw-chip" type="button" data-word="{esc(word)}" title="{esc(tip)}">{esc(word)}</button>'
 
     hot_html = "".join(chip(x) for x in hot[:24])
     groups = []
@@ -272,7 +283,7 @@ def render_keyword_ref(doc):
         return ""
     return (
         f'<details class="kwref"><summary>关键词参考 · 今日热词 {len(hot[:24])} 个 + {len(groups)} 个行业词表'
-        f'<span class="kw-hint">点开看；点词跳必应搜索</span></summary>'
+        f'<span class="kw-hint">点开看；点词复制</span></summary>'
         f'<div class="kwref-body">'
         + (f'<div class="kw-group kw-hot"><div class="kw-name">今日热词</div><div class="kw-chips">{hot_html}</div></div>' if hot_html else "")
         + f'<div class="kw-grid">{"".join(groups)}</div>'
@@ -311,12 +322,13 @@ def render_html(docs, weekly):
                     adopt_html = (
                         f'<button class="adopt-btn" type="button" data-key="{akey}" data-section="{esc(sid)}" '
                         f'data-title="{esc((it.get("title") or "")[:120])}" aria-pressed="false" '
-                        f'title="点一下标记为已采纳；再点一次取消">已采纳</button>'
+                        f'title="点一下标记为已采纳；再点一次取消">{ICON_CHECK}<span>已采纳</span></button>'
                         f'<span class="adopt-time" data-key="{akey}"></span>'
                     )
                 items.append(
                     f'<li class="item"><div class="num">{i}</div><div class="body">'
-                    f'<div class="title-row"><div class="title">{title_html}</div>{adopt_html}<button class="copy-btn" type="button" title="复制标题和链接">复制</button></div>'
+                    f'<div class="title-row"><div class="title">{title_html}</div>{adopt_html}'
+                    f'<button class="copy-btn" type="button" title="复制标题和链接">{ICON_COPY}<span>复制</span></button></div>'
                     f'<div class="meta">{"".join(tags)}</div>{angle}</div></li>'
                 )
             note = f'<p class="sec-note">{esc(sec["note"])}</p>' if sec.get("note") else ""
@@ -335,8 +347,10 @@ def render_html(docs, weekly):
     # 周榜分类顺序与每日板块顺序一致：小白在看/在问 → 知乎 → AI 科技 + AI视频 → B站 → X
     cat_pref = ["小白在看", "对标池", "小白在问", "X/推特", "小红书提问", "知乎提问", "知乎", "AI/科技", "AI视频", "B站热门", "B站评论"]
     cats.sort(key=lambda c: cat_pref.index(c) if c in cat_pref else len(cat_pref))
-    chips = '<button class="chip active" data-cat="all">全部</button>' + "".join(
-        f'<button class="chip" data-cat="{esc(c)}">{esc(c)}</button>' for c in cats
+    # 不再放“全部”总开关：默认选中第一个分类，想看哪个自己点
+    chips = "".join(
+        f'<button class="chip{" active" if i == 0 else ""}" data-cat="{esc(c)}">{esc(c)}</button>'
+        for i, c in enumerate(cats)
     )
     witems = []
     for i, it in enumerate(weekly["items"], 1):
@@ -348,7 +362,7 @@ def render_html(docs, weekly):
         angle = f'<div class="angle">可写切口：{esc(it.get("angle", ""))}</div>' if it.get("angle") else ""
         witems.append(
             f'<li class="item weekly-item" data-cats="{esc(cats_attr)}"><div class="num">{i}</div><div class="body">'
-            f'<div class="title-row"><div class="title">{title_html}</div><button class="copy-btn" type="button" title="复制标题和链接">复制</button></div><div class="meta"><span class="pill heat">{esc(it["heat"])}</span>{tagp}</div>{angle}</div></li>'
+            f'<div class="title-row"><div class="title">{title_html}</div><button class="copy-btn" type="button" title="复制标题和链接">{ICON_COPY}<span>复制</span></button></div><div class="meta"><span class="pill heat">{esc(it["heat"])}</span>{tagp}</div>{angle}</div></li>'
         )
     day_word = "近7天已累计 {} 天（{} ～ {}，已采到：{}）".format(
         weekly["days_available"], weekly["range_start"], weekly["range_end"], "、".join(weekly["dates"]) or "无"
@@ -373,7 +387,8 @@ def render_html(docs, weekly):
         f'<div class="stat"><div class="stat-label">平台板块</div><div class="stat-value">{len(latest_secs)}<span>个</span></div><div class="stat-sub">{esc(plat_sub)}</div></div>'
         f'<div class="stat"><div class="stat-label">最近更新</div><div class="stat-value small">{esc((latest.get("updated") or "")[:16])}</div><div class="stat-sub">每天 08:30 自动刷新</div></div>'
     )
-    daily_chips = '<button class="chip dchip active" data-sec="all">全部板块</button>'
+    # 不再放“全部板块”总开关：默认选中第一个板块，想看哪个自己点
+    daily_pairs = []
     seen_secs = set()
     for d in docs:
         for sec in d.get("sections", []):
@@ -381,7 +396,11 @@ def render_html(docs, weekly):
             if not sid or sid in seen_secs:
                 continue
             seen_secs.add(sid)
-            daily_chips += f'<button class="chip dchip" data-sec="{esc(sid)}">{esc(sec_labels.get(sid, sec.get("title", sid)))}</button>'
+            daily_pairs.append((sid, sec_labels.get(sid, sec.get("title", sid))))
+    daily_chips = "".join(
+        f'<button class="chip dchip{" active" if i == 0 else ""}" data-sec="{esc(sid)}">{esc(label)}</button>'
+        for i, (sid, label) in enumerate(daily_pairs)
+    )
     # 周榜 Top8 条形图（按当前周榜分数）
     top8 = weekly["items"][:8]
     max_score = max([x.get("score", 0) for x in top8] or [1]) or 1
@@ -402,7 +421,7 @@ def render_html(docs, weekly):
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>每日选题雷达</title>
 <style>
-:root{--ink:#17202a;--muted:#5b6775;--line:#e3e8ef;--bg:#f5f7fa;--card:#ffffff;--accent:#2457d6;--warm:#b45309;--warmbg:#fff4e5;--tagbg:#eef3ff;--tagink:#2457d6;--ok:#138a5b;--okbg:#e8f8f0}
+:root{--ink:#0b0b0d;--muted:#5c5c61;--line:rgba(0,0,0,.10);--bg:#f3f4f6;--card:#ffffff;--accent:#0b0b0d;--warm:#1d1d1f;--warmbg:#ececee;--tagbg:#f0f0f2;--tagink:#3a3a3c;--ok:#1d1d1f;--okbg:#f0f0f2}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.65}
 .wrap{max-width:1120px;margin:0 auto;padding:26px 18px 60px}
 header{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:10px}

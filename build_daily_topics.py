@@ -519,7 +519,7 @@ def main():
         n_seeds = len(x.get("seeds") or [])
         q_items.append({
             "title": text,
-            "link": "https://www.bing.com/search?q=" + quote(text),
+            "link": "",
             "heat": f"下拉词 #{qi} · {plats}" + (f" · 跨 {n_seeds} 个种子词" if n_seeds > 1 else ""),
             "angle": "", "tag": "小白在问",
         })
@@ -531,7 +531,7 @@ def main():
             "title": "小白在问",
             "note": f"百度 / B站 / 抖音 搜索下拉词聚合。用 {q_raw.get('seeds', 30)} 个种子词（{q_raw.get('seeds_base', 0)} 个固定场景词 + {q_raw.get('auto_seeds_used', 0)} 个自动新增；每天还会从高分下拉词里自动加最多 5 个新种子）"
                     f"去问三个平台的搜索下拉框，原始 {q_raw.get('total_suggestions', 0)} 条合并去重成 {q_raw.get('merged', 0)} 条，"
-                    f"按“出现平台数 + 跨种子词数 + 下拉排名”取前 {q_match_count} 条。下拉词=大家正在搜什么、问什么，只是需求线索不是事实；点标题看必应搜索结果。",
+                    f"按“出现平台数 + 跨种子词数 + 下拉排名”取前 {q_match_count} 条。下拉词=大家正在搜什么、问什么，只是需求线索不是事实；点右侧“复制”可复制这个搜索词。",
             "items": q_items,
         }
     elif q_raw.get("errors") or q_path.exists():
@@ -539,7 +539,7 @@ def main():
             "id": "questions",
             "title": "小白在问",
             "note": "今天搜索下拉词没抓到（详见页面顶部数据源自检）；每天自动重试。",
-            "items": [{"title": "今天搜索下拉词没抓到（已计入源自检）", "link": "https://www.bing.com/", "heat": "", "angle": "", "tag": "小白在问", "placeholder": True}],
+            "items": [{"title": "今天搜索下拉词没抓到（已计入源自检）", "link": "", "heat": "", "angle": "", "tag": "小白在问", "placeholder": True}],
         }
     # 7) 小红书·小白在问：AI 帖评论里的提问 + 问题式帖子标题 + 大家都在搜
     xhs_items = []
