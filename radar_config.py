@@ -104,6 +104,16 @@ def load_config():
 CFG = load_config()
 
 
+def read_version():
+    """应用版本号：脚本目录的 VERSION 文件（每次现读，更新后不用重启也能取到新值）。"""
+    p = Path(__file__).resolve().parent / "VERSION"
+    try:
+        v = p.read_text(encoding="utf-8").strip().splitlines()[0].strip()
+        return v or "0.0.0"
+    except Exception:
+        return "0.0.0"
+
+
 def trendradar_python():
     tr = Path(CFG["trendradar_dir"])
     for rel in ("Scripts/python.exe", "bin/python", "bin/python3"):

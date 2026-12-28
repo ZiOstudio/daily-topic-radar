@@ -15,7 +15,7 @@ import re
 import urllib.parse
 from pathlib import Path
 
-from radar_config import CFG
+from radar_config import CFG, read_version
 
 BASE = Path(CFG["data_dir"])
 MIRROR_DIR = (CFG.get("mirror_dir") or "").strip()
@@ -546,6 +546,7 @@ checkUpdate();
                 .replace("__KEYWORD_REF__", render_keyword_ref(latest))
                 .replace("__FAVICON__", favicon_uri())
                 .replace("__BUILD_VERSION__", str(build_version(docs)))
+                .replace("__APP_VERSION__", esc(read_version()))
                 .replace("__LATEST_DATE__", esc(latest["date"])))
     return html_out
 

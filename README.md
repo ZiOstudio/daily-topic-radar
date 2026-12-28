@@ -34,6 +34,7 @@
 - **数据源自检**：基础 7 项检查（TrendRadar / intel-radar / B站热门榜 / 搜索下拉词 / muse-xkit / FxEmbed / 本地页面服务）+ 开了小红书 / 知乎 / B站评论后每多一项（全开共 10 项）。自检是页面顶部 5 个概览方块里的第 5 块；哪项失效，该方块变黑底白字直接点名，点一下弹出明细，每天早报也会提醒。
 - **复制方便**：每条有“复制”按钮（标题 + 原链接）；“复制当天清单”一键把整天清单复制成 Markdown，方便丢给 AI 或存档。
 - **Agent 可直接读**：本地 API（`/api/topics`、`/api/dates`、`/api/adopted`、`/api/health`）与 RSS（`/feed.xml`），免费、免 Key、只读。
+- **版本提示 + 一键更新**：页面右上角显示当前版本（`v1.5.0`）；GitHub 上发了新版本时，右上角会出现“发现新版本 vX.Y.Z · 点此更新”，点一下自动拉新代码、重新渲染页面并重启本地服务，页面自动刷新。
 - **零手工**：一条命令跑完采集 → 整理清单 → 自检 → 渲染页面；Windows 安装器自动建每日计划任务和桌面像素小鲸鱼图标。
 
 > 不做：今日头条（按要求去掉）、抖音（免登录只有 50 条总热榜、几乎筛不出 AI 话题，且搜索/热点宝需登录，未接入）。
@@ -166,6 +167,16 @@ git -c http.proxy=http://127.0.0.1:7897 -c https.proxy=http://127.0.0.1:7897 clo
 - **手动补跑**：`"<数据目录>\run-daily.cmd"`；只看不采：`python run_pipeline.py --skip-collect`。
 - **源自检**：页面顶部 5 个概览方块里的“数据源自检”一块——正常为白底显示“全部 N 项正常”，哪项挂了变黑底白字点名；点一下弹出明细（默认 7 项，开了三个登录态来源后最多 10 项；也可看 `data/health-latest.json`）。
 
+## 版本提示与一键更新
+
+- **看版本**：页面右上角始终显示当前版本，例如 `v1.5.0`（版本号来自仓库根目录的 `VERSION` 文件）。
+- **检查更新**：页面加载时和每 30 分钟会问一次本地服务 `/api/update/check`；服务去 GitHub 查最新 Release（查不到再读 main 分支的 `VERSION` 文件），比对版本号。连不上 GitHub 时不打扰，只保留本地版本号。
+- **一键更新**：有新版本时右上角出现“发现新版本 · 点此更新”按钮。点一下 → 本地服务自动更新脚本目录 → 重新渲染页面 → 拉起新的服务进程替换旧的 → 页面自动刷新。
+  - 用 `git clone` 装的：执行 `git pull --ff-only`（配置里有 `proxy` 会自动带上）。
+  - 下载 ZIP 装的（目录里没有 `.git`）：下载 `main.zip` 解压后覆盖脚本目录，不删你的数据和配置。
+  - 更新失败（网络不通、仓库有本地改动等）会在页面上提示原因；也可以手动更新：仓库目录 `git pull` 或重跑 `python install.py --update`。
+- **接口**：`GET /api/update/check` 返回当前版本、最新版本、是否有更新；`POST /api/update`（带请求头 `X-Radar-Action: update`）执行更新。`GET /api/version` 里多了 `app` 字段（当前版本号）。
+
 ## Agent 接入（本地 API / RSS，免费）
 
 当雷达服务在跑（桌面双击“每日选题雷达”或 `python radar_server.py`）时，别的 Agent 或脚本可以直接读（全部本机 `127.0.0.1`、只读、不要 Key）：
@@ -176,7 +187,9 @@ git -c http.proxy=http://127.0.0.1:7897 -c https.proxy=http://127.0.0.1:7897 clo
 | `GET /api/topics?date=YYYY-MM-DD` | 指定某天的清单 |
 | `GET /api/dates` | 已有清单的日期列表 |
 | `GET /api/adopted` | 已采纳条目（key、采纳时间、标题） |
-| `GET /api/health` / `GET /api/version` | 数据源自检 / 数据版本 |
+| `GET /api/health` / `GET /api/version` | 数据源自检 / 数据版本（含 `app` 当前版本号） |
+| `GET /api/update/check` | 当前版本 `current`、GitHub 最新版本 `latest`、是否有更新 `has_update` |
+| `POST /api/update` | 一键更新（需请求头 `X-Radar-Action: update`）：更新脚本 → 重渲染 → 重启服务 |
 | `GET /feed.xml`（或 `/rss.xml`） | 最新一天清单的 RSS 2.0（标题 + 原链接 + 热度；最多 120 条） |
 
 例：`curl http://127.0.0.1:8765/api/topics`；或把 `http://127.0.0.1:8765/feed.xml` 丢给 RSS 阅读器。
@@ -251,7 +264,8 @@ daily-topic-radar/
 ├─ source_health.py                   数据源自检（基础 7 项 + 可选登录态源最多 3 项）
 ├─ render_dashboard.py                渲染 index.html / 日 md / 周榜 JSON
 ├─ dashboard_template.html            页面模板
-├─ radar_server.py                    本地网页服务 + /api/version + /api/health + /api/adopted（读写已采纳）
+├─ VERSION                            当前版本号（页面右上角显示；一键更新时比对它和 GitHub 最新 Release）
+├─ radar_server.py                    本地网页服务 + /api/version + /api/health + /api/adopted（读写已采纳）+ /api/update/check 与 /api/update（版本检查、一键更新）
 ├─ configure_trendradar.py            把 TrendRadar 调成“只抓本地文件、不推送不调模型”，并去掉今日头条
 ├─ run_pipeline.py                    一条命令跑完整流程 + 写日志
 └─ assets/                            像素小鲸鱼图标与截图

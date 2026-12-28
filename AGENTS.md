@@ -44,3 +44,4 @@
 - 改任何脚本时保留文件头部的 `[INPUT]/[OUTPUT]/[POS]/[PROTOCOL]` 四行说明。
 - 数据源有效期检查在 `source_health.py`；新增来源请同步在这里加检查项与页面自检条。
 - 页面模板在 `dashboard_template.html`，占位符统一用 `__NAME__` 形式，由 `render_dashboard.py` 替换。
+- 当前版本号写在仓库根 `VERSION`（页面右上角显示；发新版时同时改它并打 tag / Release）；`radar_server.py` 的 `/api/update/check` 与 `/api/update` 负责查最新版和一键更新（更新只覆盖脚本目录，不动数据目录与 config）。

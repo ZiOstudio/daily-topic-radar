@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""[INPUT] 配置（radar_config.py）里的 data_dir/port；数据目录下的 index.html、topics-*.json、health-latest.json 与 adopted.json（已采纳记录）
-[OUTPUT] 本机 http://127.0.0.1:<port>/ 页面服务：/api/version 给页面轮询自动刷新；/api/health 返回数据源自检；GET/POST /api/adopted 读写“已采纳”标记；/api/topics[?date=]、/api/dates 给别的 Agent 读清单；/feed.xml 最新清单 RSS
-[POS] 桌面快捷方式调起的本地服务；只监听 127.0.0.1、只改数据目录下的 adopted.json（记录采纳时间）；端口被占用时自动换下一个可用端口
+"""[INPUT] 配置（radar_config.py）里的 data_dir/port/proxy；数据目录下的 index.html、topics-*.json、health-latest.json 与 adopted.json（已采纳记录）；VERSION 文件与 GitHub 上的版本信息
+[OUTPUT] 本机 http://127.0.0.1:<port>/ 页面服务：/api/version 给页面轮询自动刷新（带 app 版本）；/api/health 返回数据源自检；GET/POST /api/adopted 读写“已采纳”标记；/api/topics[?date=]、/api/dates 给别的 Agent 读清单；/feed.xml 最新清单 RSS；GET /api/update/check 查 GitHub 最新版本；POST /api/update 一键更新（git pull 或下载 main.zip 覆盖脚本目录 → 重新渲染页面 → 拉起新服务进程替换自己）
+[POS] 桌面快捷方式调起的本地服务；只监听 127.0.0.1；只改数据目录下的 adopted.json 与脚本目录（更新时）；端口被占用时自动换下一个可用端口
 [PROTOCOL] 变更时更新此头部，然后检查 AGENTS.md
 """
 from __future__ import annotations
@@ -10,23 +10,40 @@ import datetime as dt
 import json
 import os
 import re
+import shutil
+import subprocess
+import sys
+import tempfile
 import threading
+import time
 import urllib.request
 import webbrowser
+import zipfile
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 from xml.sax.saxutils import escape as xml_escape
 
-from radar_config import CFG
+from radar_config import CFG, proxy_env, read_version
 
 BASE = Path(CFG["data_dir"])
+APP_DIR = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
 PREFERRED_PORT = int(CFG.get("port", 8765))
 NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 ADOPTED_PATH = BASE / "adopted.json"
 _ADOPT_LOCK = threading.Lock()
 DATE_FILE_RE = re.compile(r"^topics-(\d{4}-\d{2}-\d{2})\.json$")
+
+# 一键更新：版本来源与 GitHub 地址（改仓库名只改这里）
+GITHUB_REPO = "ZiOstudio/daily-topic-radar"
+RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+VERSION_URL = f"https://raw.githubusercontent.com/{GITHUB_REPO}/main/VERSION"
+ZIP_URL = f"https://github.com/{GITHUB_REPO}/archive/refs/heads/main.zip"
+_UPDATE_LOCK = threading.Lock()          # 保护检查缓存
+_UPDATE_RUN_LOCK = threading.Lock()      # 保证同一时刻只跑一次更新
+_UPDATE_CHECK = {"at": 0.0, "data": None}
+_SERVER = None                           # main() 里赋值为 ThreadingHTTPServer，供更新后关停旧进程
 
 
 def load_adopted():
@@ -48,6 +65,189 @@ def build_version():
     # 不能把 index.html 的 mtime 混进来，否则页面会误判“有新数据”无限刷新。
     files = list(BASE.glob("topics-*.json"))
     return str(max((p.stat().st_mtime_ns for p in files if p.exists()), default=0))
+
+
+def _ver_tuple(v):
+    nums = [int(x) for x in re.findall(r"\d+", str(v or ""))]
+    while len(nums) < 3:
+        nums.append(0)
+    return tuple(nums[:3])
+
+
+def _openers():
+    ops = []
+    proxy = (CFG.get("proxy") or "").strip()
+    if proxy:
+        ops.append(urllib.request.build_opener(urllib.request.ProxyHandler({"http": proxy, "https": proxy})))
+    ops.append(urllib.request.build_opener())
+    ops.append(NO_PROXY)
+    return ops
+
+
+def _fetch_text(url, timeout=8):
+    req = urllib.request.Request(url, headers={"User-Agent": "daily-topic-radar", "Accept": "application/json,text/plain,*/*"})
+    last = None
+    for op in _openers():
+        try:
+            with op.open(req, timeout=timeout) as r:
+                return r.read().decode("utf-8", "replace")
+        except Exception as e:
+            last = e
+    raise RuntimeError(str(last)[:160])
+
+
+def _latest_version():
+    """返回 (latest, release_url, error)。先看 GitHub Release，再看 main 分支 VERSION 文件。"""
+    errs = []
+    try:
+        j = json.loads(_fetch_text(RELEASE_API, timeout=8))
+        tag = str(j.get("tag_name") or "").strip().lstrip("vV")
+        if re.match(r"^\d+(\.\d+)+$", tag):
+            return tag, str(j.get("html_url") or f"https://github.com/{GITHUB_REPO}/releases"), ""
+        errs.append("Release 里没有版本号")
+    except Exception as e:
+        errs.append("Release: " + str(e))
+    try:
+        v = _fetch_text(VERSION_URL, timeout=8).strip().splitlines()[0].strip().lstrip("vV")
+        if re.match(r"^\d+(\.\d+)+$", v):
+            return v, f"https://github.com/{GITHUB_REPO}/releases", ""
+        errs.append("VERSION 文件格式不对")
+    except Exception as e:
+        errs.append("VERSION: " + str(e))
+    return "", "", "; ".join(errs)[:200]
+
+
+def update_check(force=False):
+    now = time.time()
+    with _UPDATE_LOCK:
+        cached = _UPDATE_CHECK.get("data")
+        ttl = 600 if (cached and not cached.get("error")) else 60
+        if not force and cached and (now - float(_UPDATE_CHECK.get("at") or 0)) < ttl:
+            return cached
+    cur = read_version()
+    latest, url, err = _latest_version()
+    data = {
+        "current": cur,
+        "latest": latest,
+        "has_update": bool(latest) and _ver_tuple(latest) > _ver_tuple(cur),
+        "release_url": url,
+        "checked_at": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    if err:
+        data["error"] = err
+    with _UPDATE_LOCK:
+        _UPDATE_CHECK["at"] = now
+        _UPDATE_CHECK["data"] = data
+    return data
+
+
+def _download_file(url, dest, timeout=180):
+    last = None
+    for op in _openers():
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "daily-topic-radar-updater"})
+            with op.open(req, timeout=timeout) as r, open(dest, "wb") as f:
+                shutil.copyfileobj(r, f)
+            if dest.stat().st_size > 1000:
+                return dest.stat().st_size
+            last = RuntimeError("下载内容过小")
+        except Exception as e:
+            last = e
+    raise RuntimeError(str(last)[:160])
+
+
+def _copy_tree(src_root, dst_root):
+    n = 0
+    for p in src_root.rglob("*"):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(src_root)
+        if rel.parts and rel.parts[0] == ".git":
+            continue
+        dst = dst_root / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(p, dst)
+        n += 1
+    return n
+
+
+def _run_cmd(cmd, timeout=180, env=None):
+    try:
+        p = subprocess.run([str(c) for c in cmd], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=timeout, env=env)
+        return p.returncode, ((p.stdout or "") + "\n" + (p.stderr or "")).strip()
+    except Exception as e:
+        return 1, str(e)[:200]
+
+
+def apply_update():
+    """把脚本目录更新到 GitHub 最新：有 .git 就 git pull --ff-only，没有就下载 main.zip 覆盖脚本目录。返回 (ok, dict)。"""
+    before = read_version()
+    env = os.environ.copy()
+    env.update(proxy_env(CFG))
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    proxy = (CFG.get("proxy") or "").strip()
+    if (APP_DIR / ".git").exists():
+        cmd = ["git", "-C", str(APP_DIR)]
+        if proxy:
+            cmd += ["-c", f"http.proxy={proxy}", "-c", f"https.proxy={proxy}"]
+        cmd += ["pull", "--ff-only"]
+        rc, out = _run_cmd(cmd, timeout=180, env=env)
+        if rc != 0:
+            return False, {"error": "git pull 失败：" + out[-260:]}
+        method = "git pull"
+    else:
+        tmp = Path(tempfile.mkdtemp(prefix="dtr-update-"))
+        try:
+            z = tmp / "main.zip"
+            _download_file(ZIP_URL, z)
+            with zipfile.ZipFile(z) as zf:
+                zf.extractall(tmp / "x")
+            roots = [p for p in (tmp / "x").iterdir() if p.is_dir()]
+            if not roots:
+                return False, {"error": "更新包解压后没有目录"}
+            n = _copy_tree(roots[0], APP_DIR)
+            method = f"下载 main.zip 覆盖（{n} 个文件）"
+        except Exception as e:
+            return False, {"error": "下载更新包失败：" + str(e)[:200]}
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+    after = read_version()
+    render_rc, _render_out = _run_cmd([sys.executable, "-X", "utf8", str(APP_DIR / "render_dashboard.py")], timeout=120, env=env)
+    with _UPDATE_LOCK:
+        _UPDATE_CHECK["at"] = 0.0
+        _UPDATE_CHECK["data"] = None
+    return True, {"from": before, "to": after, "method": method, "render_ok": render_rc == 0}
+
+
+def _spawn_new_server():
+    """拉起新服务进程（等旧端口释放后再绑定），供更新后替换自己。"""
+    env = os.environ.copy()
+    env["RADAR_WAIT_PORT"] = "1"
+    env["RADAR_NO_OPEN"] = "1"
+    try:
+        port = _SERVER.server_address[1] if _SERVER is not None else PREFERRED_PORT
+    except Exception:
+        port = PREFERRED_PORT
+    env["RADAR_PORT"] = str(port)
+    kwargs = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "stdin": subprocess.DEVNULL, "env": env}
+    if os.name == "nt":
+        kwargs["creationflags"] = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    else:
+        kwargs["start_new_session"] = True
+    p = subprocess.Popen([sys.executable, "-X", "utf8", str(APP_DIR / "radar_server.py")], **kwargs)
+    return p.pid
+
+
+def _stop_old_server_later():
+    def go():
+        time.sleep(0.6)
+        try:
+            if _SERVER is not None:
+                _SERVER.shutdown()
+        except Exception:
+            pass
+    threading.Thread(target=go, daemon=True).start()
 
 
 def topics_files():
@@ -132,9 +332,15 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/version":
             body = json.dumps({
                 "version": build_version(),
+                "app": read_version(),
                 "time": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             }, ensure_ascii=False).encode("utf-8")
             self._send_json(200, body)
+            return
+        if path == "/api/update/check":
+            force = (qs.get("force") or ["0"])[0] == "1"
+            data = update_check(force=force)
+            self._send_json(200, json.dumps(data, ensure_ascii=False).encode("utf-8"))
             return
         if path == "/api/health":
             try:
@@ -177,6 +383,9 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         path = self.path.split("?", 1)[0]
+        if path == "/api/update":
+            self._handle_update()
+            return
         if path != "/api/adopted":
             self._send_json(404, b'{"error":"not found"}')
             return
@@ -214,6 +423,32 @@ class Handler(SimpleHTTPRequestHandler):
                            "adoptedAt": data[key]["adoptedAt"] if want else None}, ensure_ascii=False).encode("utf-8")
         self._send_json(200, body)
 
+    def _handle_update(self):
+        # 自定义头挡住跨站请求伪造：浏览器跨域请求带不上这个头
+        if (self.headers.get("X-Radar-Action") or "").strip() != "update":
+            self._send_json(403, b'{"ok":false,"error":"missing action header"}')
+            return
+        if not _UPDATE_RUN_LOCK.acquire(blocking=False):
+            self._send_json(409, json.dumps({"ok": False, "error": "已有更新在进行中，稍等几秒再看"}, ensure_ascii=False).encode("utf-8"))
+            return
+        try:
+            ok, detail = apply_update()
+        finally:
+            _UPDATE_RUN_LOCK.release()
+        if not ok:
+            self._send_json(500, json.dumps({"ok": False, "error": detail.get("error") or "更新失败"}, ensure_ascii=False).encode("utf-8"))
+            return
+        restarted, new_pid = False, None
+        try:
+            new_pid = _spawn_new_server()
+            restarted = True
+        except Exception as e:
+            detail["restart_error"] = str(e)[:160]
+        body = json.dumps({"ok": True, **detail, "restarted": restarted, "new_pid": new_pid}, ensure_ascii=False).encode("utf-8")
+        self._send_json(200, body)
+        if restarted:
+            _stop_old_server_later()
+
     def log_message(self, fmt, *args):
         try:
             with (BASE / "server.log").open("a", encoding="utf-8") as f:
@@ -235,12 +470,23 @@ def server_alive(port):
 
 
 def main():
-    if server_alive(PREFERRED_PORT):
-        webbrowser.open(url_of(PREFERRED_PORT))
+    global _SERVER
+    prefer = PREFERRED_PORT
+    try:
+        prefer = int(os.environ.get("RADAR_PORT") or PREFERRED_PORT)
+    except Exception:
+        pass
+    if os.environ.get("RADAR_WAIT_PORT") == "1":
+        # 一键更新后拉起的替身：等旧进程释放端口（最多 20 秒）再绑定
+        t0 = time.time()
+        while time.time() - t0 < 20 and server_alive(prefer):
+            time.sleep(0.3)
+    if server_alive(prefer):
+        webbrowser.open(url_of(prefer))
         return
     os.chdir(BASE)
     httpd, port = None, None
-    for p in range(PREFERRED_PORT, PREFERRED_PORT + 20):
+    for p in range(prefer, prefer + 20):
         try:
             httpd = ThreadingHTTPServer((HOST, p), Handler)
             port = p
@@ -250,11 +496,12 @@ def main():
     if httpd is None:
         try:
             with (BASE / "server.log").open("a", encoding="utf-8") as f:
-                f.write(f"{dt.datetime.now():%Y-%m-%d %H:%M:%S} ports {PREFERRED_PORT}-{PREFERRED_PORT + 19} all in use; cannot start\n")
+                f.write(f"{dt.datetime.now():%Y-%m-%d %H:%M:%S} ports {prefer}-{prefer + 19} all in use; cannot start\n")
         except Exception:
             pass
-        webbrowser.open(url_of(PREFERRED_PORT))
+        webbrowser.open(url_of(prefer))
         return
+    _SERVER = httpd
     url = url_of(port)
     if os.environ.get("RADAR_NO_OPEN") != "1":
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()

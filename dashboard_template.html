@@ -38,6 +38,13 @@ a{color:var(--accent);text-decoration:none}
 .brand-sub{font-size:11px;color:var(--muted2);letter-spacing:.04em;margin-left:2px}
 .status{font-size:12px;color:#2c2c2e;background:rgba(255,255,255,.62);border:1px solid rgba(0,0,0,.08);border-radius:999px;padding:4px 12px;display:inline-block;white-space:nowrap;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .status.off{color:#0b0b0d;background:rgba(0,0,0,.06);border-color:rgba(0,0,0,.14)}
+.topbar-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.ver{font-size:12px;color:#5c5c61;background:rgba(255,255,255,.62);border:1px solid rgba(0,0,0,.08);border-radius:999px;padding:4px 10px;white-space:nowrap;font-variant-numeric:tabular-nums;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.update-btn{border:0;border-radius:999px;padding:5px 13px;font-size:12px;font-weight:650;font-family:inherit;cursor:pointer;white-space:nowrap;color:#fff;background:#0b0b0d;box-shadow:0 4px 14px rgba(0,0,0,.18);transition:background .2s ease,transform .2s var(--ease)}
+.update-btn:hover{background:#2c2c2e}
+.update-btn:active{transform:scale(.97)}
+.update-btn:disabled{opacity:.6;cursor:wait}
+.update-btn[hidden]{display:none}
 .wrap{max-width:1180px;margin:0 auto;padding:34px 22px 80px}
 .hero{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:20px;margin:10px 0 24px}
 .eyebrow{margin:0 0 8px;color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
@@ -189,7 +196,11 @@ footer{color:var(--muted2);font-size:12.5px;margin-top:28px;border-top:1px solid
 </style></head><body>
 <div class="topbar"><div class="topbar-inner">
   <div class="brand"><span class="brand-dot"></span><h1>每日选题雷达</h1><span class="brand-sub">Daily Topic Radar</span></div>
-  <span id="refreshStatus" class="status">自动刷新：检查中…</span>
+  <div class="topbar-right">
+    <span id="refreshStatus" class="status">自动刷新：检查中…</span>
+    <span id="appVer" class="ver" title="当前版本">v__APP_VERSION__</span>
+    <button id="updateBtn" class="update-btn" type="button" hidden>发现新版本 · 点此更新</button>
+  </div>
 </div></div>
 <div class="wrap">
   <div class="hero">
@@ -379,6 +390,63 @@ async function checkUpdate(){
     el.classList.add('off');
   }
 }
+// 版本提示 + 一键更新：查 GitHub 最新版本，发现新版在右上角出现按钮
+async function checkAppUpdate(force){
+  const btn = document.getElementById('updateBtn');
+  if (!btn) return;
+  try {
+    const res = await fetch('/api/update/check' + (force ? '?force=1' : ''), { cache: 'no-store' });
+    if (!res.ok) throw new Error('http');
+    const data = await res.json();
+    const verEl = document.getElementById('appVer');
+    if (verEl && data.current) { verEl.textContent = 'v' + data.current; verEl.title = '当前版本 v' + data.current; }
+    if (data.has_update && data.latest) {
+      btn.textContent = '发现新版本 v' + data.latest + ' · 点此更新';
+      btn.title = '点击自动从 GitHub 更新到 v' + data.latest + '（会重启本地页面服务并刷新）';
+      btn.setAttribute('data-latest', data.latest);
+      btn.hidden = false;
+    } else {
+      btn.hidden = true;
+    }
+  } catch (e) { /* 离线或连不上 GitHub：不打扰，保留本地版本号 */ }
+}
+async function doUpdate(){
+  const btn = document.getElementById('updateBtn');
+  if (!btn || btn.disabled) return;
+  const oldText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '正在更新，请稍等…';
+  try {
+    const res = await fetch('/api/update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Radar-Action': 'update' },
+      body: '{}'
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+    const target = data.to || data.latest || '';
+    showToast('更新完成' + (target ? '（v' + target + '）' : '') + '，正在重启页面服务…');
+    btn.textContent = '正在重启…';
+    let tries = 0;
+    const timer = setInterval(async function(){
+      tries++;
+      try {
+        const r = await fetch('/api/version', { cache: 'no-store' });
+        if (r.ok) {
+          const d = await r.json();
+          if (d && d.app && target && d.app === target) { clearInterval(timer); location.reload(); return; }
+          if (tries > 8 && !target) { clearInterval(timer); location.reload(); return; }
+        }
+      } catch (e) {}
+      if (tries > 5 && !data.restarted) { clearInterval(timer); location.reload(); return; }
+      if (tries >= 16) { clearInterval(timer); location.reload(); }
+    }, 1200);
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = oldText;
+    showToast('更新失败：' + String((e && e.message) || e).slice(0, 120));
+  }
+}
 function escHtml(s){ return String(s || '').replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function toggleHealth(){ const b = document.getElementById('healthStrip'); if (b) b.classList.toggle('open'); }
 function renderHealth(h){
@@ -549,6 +617,8 @@ async function toggleAdopted(btn){
   finally { btn.disabled = false; }
 }
 document.addEventListener('click', function(e){
+  const upBtn = e.target.closest ? e.target.closest('#updateBtn') : null;
+  if (upBtn) { doUpdate(); return; }
   const rm = e.target.closest ? e.target.closest('.adopt-remove-btn') : null;
   if (rm) { setAdopted(rm.getAttribute('data-key'), false, null); return; }
   const adopt = e.target.closest ? e.target.closest('.adopt-btn') : null;
@@ -615,8 +685,10 @@ document.addEventListener('pointermove', function(e){
 setInterval(checkUpdate, 30000);
 setInterval(checkHealth, 30000);
 setInterval(function(){ applyAdopted(); }, 60000);
-document.addEventListener('visibilitychange', function(){ if (!document.hidden) { checkUpdate(); checkHealth(); loadAdopted(); } });
+setInterval(checkAppUpdate, 1800000);
+document.addEventListener('visibilitychange', function(){ if (!document.hidden) { checkUpdate(); checkHealth(); loadAdopted(); checkAppUpdate(); } });
 checkUpdate();
 checkHealth();
 loadAdopted();
+checkAppUpdate();
 </script></body></html>
