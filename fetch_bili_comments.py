@@ -32,7 +32,9 @@ async function go(url) {
 }
 try {
   const spaces = await listTaskSpaces();
-  const entry = spaces.find((s) => s.id === CFG.spaceId) || spaces.find((s) => s.profileName === CFG.profileHint);
+  const siteRe = new RegExp(CFG.sitePattern, "i");
+  const byTabs = spaces.find((s) => (s.recentTabTitles || []).some((t) => siteRe.test(t)));
+  const entry = byTabs || spaces.find((s) => s.id === CFG.spaceId) || spaces.find((s) => s.profileName === CFG.profileHint);
   if (!entry) throw new Error("未找到 ego 空间 id=" + CFG.spaceId);
   task = entry.ownership === "user" ? await claimTaskSpace(entry.id) : await useTaskSpace(entry.id);
   page = await task.newPage();
@@ -53,7 +55,11 @@ try {
           const title = (((tEl && tEl.innerText) || a.innerText || "")).replace(/\s+/g, " ").trim().slice(0, 100);
           if (m[1] && title && !seen.has(m[1])) seen.set(m[1], { bvid: m[1], title });
         }
-        return { body, videos: [...seen.values()].slice(0, 12) };
+        const all = [...seen.values()];
+        // 只留 AI 相关标题（防止“AI副业”搜出的 Excel 教程混进小白都在看/评论）
+        const aiRe = /AI|人工智能|大模型|智能体|Agent|AIGC|DeepSeek|Claude|GPT|Gemini|Grok|Kimi|通义|文心|豆包|即梦|可灵|Cursor|Copilot|OpenAI|Anthropic|提示词/i;
+        const rel = all.filter((v) => aiRe.test(v.title));
+        return { body, videos: (rel.length ? rel : all).slice(0, 12), aiMatched: rel.length };
       });
       if (snap.videos.length === 0) {
         if (/验证|安全验证|请登录|异常|访问频繁/.test(snap.body)) { result.blocked = true; result.errors.push(kw + ": 触发验证/登录墙"); break; }
@@ -224,6 +230,7 @@ def main():
             "maxCommentsPerVideo": int(CFG.get("bili_max_comments_per_video", 40)),
             "spaceId": int(CFG.get("bili_space_id", 2)),
             "profileHint": CFG.get("bili_profile_hint", "EDGE"),
+            "sitePattern": "哔哩哔哩|B站",
             "outPath": str(out_json).replace("\\", "/"),
         }
         js_path = snap / "_bili_comments_run.mjs"

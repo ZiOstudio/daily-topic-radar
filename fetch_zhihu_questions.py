@@ -27,7 +27,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let task, page;
 try {
   const spaces = await listTaskSpaces();
-  const entry = spaces.find((s) => s.id === CFG.spaceId) || spaces.find((s) => s.profileName === CFG.profileHint);
+  const siteRe = new RegExp(CFG.sitePattern, "i");
+  const byTabs = spaces.find((s) => (s.recentTabTitles || []).some((t) => siteRe.test(t)));
+  const entry = byTabs || spaces.find((s) => s.id === CFG.spaceId) || spaces.find((s) => s.profileName === CFG.profileHint);
   if (!entry) throw new Error("未找到 ego 空间 id=" + CFG.spaceId);
   task = entry.ownership === "user" ? await claimTaskSpace(entry.id) : await useTaskSpace(entry.id);
   page = await task.newPage();
@@ -183,6 +185,7 @@ def main():
             "keywords": keywords,
             "spaceId": int(CFG.get("zhihu_space_id", 2)),
             "profileHint": CFG.get("zhihu_profile_hint", "EDGE"),
+            "sitePattern": "知乎|zhihu",
             "outPath": str(out_json).replace("\\", "/"),
         }
         js_path = snap / "_zhihu_run.mjs"

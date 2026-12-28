@@ -244,7 +244,8 @@ def build_weekly(docs, latest_date):
 def render_html(docs, weekly):
     latest = docs[0]
     dates = [d["date"] for d in docs]
-    counts = {d["date"]: sum(len(s.get("items", [])) for s in d.get("sections", [])) for d in docs}
+    # 统计条数时不计占位提示（某个源今天挂了时显示的 placeholder 不算一条选题）
+    counts = {d["date"]: sum(1 for s in d.get("sections", []) for it in s.get("items", []) if not it.get("placeholder")) for d in docs}
     date_buttons = "".join(
         f'<button class="date-btn{" active" if i == 0 else ""}" data-date="{esc(d["date"])}">{esc(d["date"])} · {counts[d["date"]]} 条</button>'
         for i, d in enumerate(docs)
@@ -292,6 +293,9 @@ def render_html(docs, weekly):
         for c in it.get("cats", []):
             if c not in cats:
                 cats.append(c)
+    # 周榜分类顺序与每日板块顺序一致：小白在看/在问 → 知乎 → AI 科技 + AI视频 → B站 → X
+    cat_pref = ["小白在看", "小白在问", "小红书提问", "知乎提问", "知乎", "AI/科技", "AI视频", "B站热门", "B站评论", "X/推特"]
+    cats.sort(key=lambda c: cat_pref.index(c) if c in cat_pref else len(cat_pref))
     chips = '<button class="chip active" data-cat="all">全部</button>' + "".join(
         f'<button class="chip" data-cat="{esc(c)}">{esc(c)}</button>' for c in cats
     )

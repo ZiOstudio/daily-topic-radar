@@ -632,23 +632,24 @@ def main():
             "items": [{"title": "今天小白都在看没抓到（已计入源自检）", "link": "https://www.zhihu.com/", "heat": "", "angle": "", "tag": "小白在看", "placeholder": True}],
         }
     total_hits = sum(len(v) for k, v in secs.items() if k != "今日头条")
-    sections = [
-        {"id": "ai", "title": "AI / 科技 / 内容热题（按热度自动排序，全部列出）", "note": "同一事件合并为一条，热度里保留各平台排名；条目标题与链接取热度最高的来源。今日头条已按要求去掉，不参与。你从里面选，不由 Bot 替你定。", "items": ai_items},
-    ]
+    # 板块顺序（2026-12-28 按用户要求重排）：
+    # 小白都在看 → 小白都在问 → 小红书/知乎提问 → 知乎 Top10 → AI 科技热题 → B站 AI 热搜词（AI视频）→ B站热门 → B站评论提问 → X
+    sections = []
+    if watch_section:
+        sections.append(watch_section)
     if q_section:
         sections.append(q_section)
     if xhs_section:
         sections.append(xhs_section)
     if zhihu_q_section:
         sections.append(zhihu_q_section)
-    if bili_c_section:
-        sections.append(bili_c_section)
-    if watch_section:
-        sections.append(watch_section)
     sections.append(zhihu)
+    sections.append({"id": "ai", "title": "AI / 科技 / 内容热题（按热度自动排序，全部列出）", "note": "同一事件合并为一条，热度里保留各平台排名；条目标题与链接取热度最高的来源。今日头条已按要求去掉，不参与。你从里面选，不由 Bot 替你定。", "items": ai_items})
+    sections.append(bili)
     if bili_hot_section:
         sections.append(bili_hot_section)
-    sections.append(bili)
+    if bili_c_section:
+        sections.append(bili_c_section)
     if x_section:
         sections.append(x_section)
     parts = [f"TrendRadar 10 平台（已去掉今日头条）{total_hits} 条榜单标题",
