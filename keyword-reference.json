@@ -1,0 +1,17 @@
+{
+  "_说明": "关键词参考：今日热词会自动按当天数据生成；这里的 12 个行业词表可自己改。想覆盖，放一份同名 keyword-reference.json 到数据目录即可。",
+  "industries": [
+    {"name": "AI 入门", "words": ["AI是什么", "AI怎么用", "零基础学AI", "AI软件推荐", "AI工具推荐", "AI提示词怎么写", "AI哪个好用", "AI能干嘛", "AI怎么下载", "AI入门教程"]},
+    {"name": "办公提效", "words": ["AI做PPT", "AI写周报", "AI会议记录", "AI表格制作", "AI Excel", "AI写邮件", "AI文档总结", "AI写简历", "AI思维导图", "AI办公软件"]},
+    {"name": "图片设计", "words": ["AI绘画", "AI修图", "AI写真", "AI证件照", "AI头像", "AI logo", "即梦AI", "可灵AI", "Midjourney教程", "AI商品图"]},
+    {"name": "视频创作", "words": ["AI视频", "AI剪辑", "AI短剧", "AI数字人", "AI配音", "AI换脸", "AI动画", "Sora", "可灵AI视频", "AI MV"]},
+    {"name": "自媒体副业", "words": ["AI副业", "AI搞钱", "AI小红书", "AI公众号", "AI带货", "AI接单", "AI电商", "AI爆款", "AI起号", "AI流量"]},
+    {"name": "学生学业", "words": ["AI写论文", "AI写作业", "AI学英语", "AI复习", "AI读文献", "NotebookLM", "AI思维导图", "AI考试", "AI学习计划", "AI翻译"]},
+    {"name": "编程 Agent", "words": ["AI编程", "AI写代码", "Claude Code", "Cursor", "AI Agent", "提示词工程", "MCP", "AI工作流", "vibe coding", "AI部署"]},
+    {"name": "职场求职", "words": ["AI面试", "AI简历", "AI求职", "AI转行", "AI数据分析", "职场提效", "AI做汇报", "AI写方案", "AI沟通", "AI效率工具"]},
+    {"name": "电商带货", "words": ["AI商品图", "AI模特", "AI详情页", "AI直播", "AI客服", "带货脚本", "AI选品", "AI短视频带货", "AI口播", "AI私域"]},
+    {"name": "生活效率", "words": ["AI翻译", "AI旅行规划", "AI菜谱", "AI健身", "AI记账", "AI日程", "AI拍照识物", "AI聊天", "AI陪伴", "AI健康"]},
+    {"name": "工具对比", "words": ["DeepSeek", "ChatGPT", "Claude", "Gemini", "Grok", "豆包", "Kimi", "通义千问", "文心一言", "AI工具对比"]},
+    {"name": "行业观察", "words": ["AI大模型", "大模型价格", "Token 成本", "AI算力", "AI芯片", "开源模型", "AI监管", "AI融资", "AI就业", "AI趋势"]}
+  ]
+}

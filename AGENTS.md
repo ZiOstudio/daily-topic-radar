@@ -26,6 +26,7 @@
 4. 验证（必须真的跑一遍）：
    - 运行 `python source_health.py`（要带安装器的 `RADAR_CONFIG`，或默认配置路径）：应看到所有检查项（默认 7 项：TrendRadar / intel-radar / B站热门榜 / 搜索下拉词 / muse-xkit / FxEmbed / 本地页面服务；若用户自己开了 `xhs_enabled` / `zhihu_enabled` / `bili_comments_enabled` 并在 ego 浏览器登录了对应站点，则每开一项多一项，最多 10 项）`[OK]`；有 `FAIL` 就如实告诉用户是哪一项、什么原因。
    - 小红书 / 知乎提问 / B站评论提取是可选项：需要本机 ego-browser（ego 浏览器）并在对应空间登录对应站点；没登录时保持 `xhs_enabled=false` / `zhihu_enabled=false` / `bili_comments_enabled=false`，不要向用户索要账号密码或 cookie。页面上的“已采纳”只写本机 `data/adopted.json`。
+   - 对标池（可选）：只有用户自己配置了 `benchmark_accounts` 或数据目录 `benchmark-accounts.json` 才会出现；没配置时不要主动加账号。配置后自检会多一项“对标池（手动配置的博主主页）”。
    - 浏览器打开 `http://127.0.0.1:8765/` 应能看到当天清单、概览卡、自检条。
    - 若 TrendRadar / intel-radar / muse-xkit 任一下载失败：检查网络/代理后重试；不要伪造数据。
 5. 向用户汇报：

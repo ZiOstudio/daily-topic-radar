@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""[INPUT] 原始快照/<日期>/ 的 trendradar-*.txt、intel-radar.json、x-raw.json、questions-raw.json、xhs-raw.json、zhihu-questions-raw.json、bili-comments-raw.json；FxEmbed 实时探测；本地页面服务
+"""[INPUT] 原始快照/<日期>/ 的 trendradar-*.txt、intel-radar.json、x-raw.json、questions-raw.json、xhs-raw.json、zhihu-questions-raw.json、bili-comments-raw.json、benchmarks-raw.json（可选，配了对标账号时）；FxEmbed 实时探测；本地页面服务
 [OUTPUT] 每日选题雷达/health-latest.json（各数据源是否正常）；控制台 [OK]/[FAIL] 与 ALERT 行
 [POS] 每日选题雷达的“源自检”：哪个上游/API 失效就在页头和聊天里点名，不假装全部正常
 [PROTOCOL] 变更时更新此头部，然后检查 AGENTS.md；只读检查，不改原始数据
@@ -185,6 +185,25 @@ def check_bili_comments(day, snap):
     return False, f"没抓到：{errs[0] if errs else '未知原因'}"
 
 
+def check_benchmarks(day, snap):
+    p = snap / "benchmarks-raw.json"
+    if not p.exists():
+        return False, "没生成 benchmarks-raw.json（对标池采集没跑或没配账号）"
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except Exception as e:
+        return False, f"JSON 解析失败: {e}"
+    if not d.get("configured"):
+        return True, "未配置对标账号（可选，跳过）"
+    accs = d.get("accounts") or []
+    ok_n = sum(1 for a in accs if a.get("ok"))
+    items_n = sum(len(a.get("items") or []) for a in accs)
+    if ok_n > 0:
+        return True, f"账号 {ok_n}/{d.get('configured', len(accs))} 成功 · 作品 {items_n} 条"
+    errs = d.get("errors") or []
+    return False, "全部账号没抓到：" + ("；".join(errs[:2]) if errs else "未知原因")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default=dt.datetime.now().strftime("%Y-%m-%d"))
@@ -210,6 +229,15 @@ def main():
         add("zhihu_questions", "知乎提问（ego 浏览器）", lambda: check_zhihu(day, snap))
     if (snap / "bili-comments-raw.json").exists():
         add("bili_comments", "B站评论区提问（ego 浏览器）", lambda: check_bili_comments(day, snap))
+    bench_configured = bool(CFG.get("benchmark_accounts"))
+    try:
+        bp = snap / "benchmarks-raw.json"
+        if bp.exists():
+            bench_configured = bench_configured or bool(json.loads(bp.read_text(encoding="utf-8")).get("configured"))
+    except Exception:
+        pass
+    if bench_configured:
+        add("benchmarks", "对标池（手动配置的博主主页）", lambda: check_benchmarks(day, snap))
     add("muse-xkit", "muse-xkit（X 搜帖）", lambda: check_x(day, snap))
     add("fxembed", "FxEmbed（X 单帖接口）", check_fxembed)
     add("page", "本地页面服务", check_page)

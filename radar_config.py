@@ -22,11 +22,25 @@ DEFAULTS = {
     "socks_proxy": "",
     "port": 8765,
     "mirror_dir": "",
-    "x_queries": ["AI 工具", "AI 视频", "Claude"],
-    "x_count": 10,
+    "x_queries": ["OpenAI", "Claude", "Gemini", "DeepSeek"],
+    "x_app_queries": ["AI 工具", "AI 视频", "AI workflow", "Claude Code"],
+    "x_count": 15,
     "x_window_days": 7,
     "x_max_items": 15,
-    "x_fx_max": 12,
+    "x_fx_max": 60,
+    # X 精选：AI 大佬白名单 + 热度/粉丝门槛（不登录 X，用 muse-xkit 搜索 + FxEmbed 核对）
+    "x_elite_handles": ["OpenAI", "AnthropicAI", "claudeai", "GoogleDeepMind", "AIatMeta", "deepseek_ai",
+                        "karpathy", "sama", "DrJimFan", "simonw", "dotey", "op7418"],
+    "x_elite_count": 6,
+    "x_min_likes": 200,
+    "x_elite_min_likes": 30,
+    "x_min_followers": 2000,
+    "x_max_per_author": 2,
+    "x_high_likes": 2000,
+    "x_high_views": 300000,
+    "x_app_min_likes": 80,
+    # 有 ego-browser 且 X 空间已登录时，优先用 EGO 读大佬主页最近推文；没有就回退 muse-xkit from: 搜索
+    "x_elite_via_ego": True,
     # 可选：小红书“小白在问”（需要本机 ego 浏览器已登录小红书；依赖 ego-browser CLI）
     "xhs_enabled": False,
     "xhs_keywords": [],
@@ -48,6 +62,9 @@ DEFAULTS = {
     "bili_max_comments_per_video": 40,
     "bili_space_id": 2,
     "bili_profile_hint": "EDGE",
+    # 可选：对标池（博主主页列表；留空 = 不启用）。也可在数据目录放 benchmark-accounts.json 覆盖
+    # 每项：{"platform": "bilibili|zhihu|xiaohongshu", "name": "显示名", "url": "博主主页链接", "tab": "answers|posts"}
+    "benchmark_accounts": [],
 }
 
 

@@ -1,0 +1,21 @@
+{
+  "_说明": "对标池示例。复制到数据目录并改名为 benchmark-accounts.json，或在 config.json 的 benchmark_accounts 里填同样的数组；留空=不启用。平台支持 bilibili / zhihu / xiaohongshu（X 对标暂未支持）。",
+  "accounts": [
+    {
+      "platform": "bilibili",
+      "name": "示例B站UP主",
+      "url": "https://space.bilibili.com/123456789"
+    },
+    {
+      "platform": "zhihu",
+      "name": "示例知乎答主",
+      "url": "https://www.zhihu.com/people/zhang-wei-84-27-5",
+      "tab": "answers"
+    },
+    {
+      "platform": "xiaohongshu",
+      "name": "示例小红书博主",
+      "url": "https://www.xiaohongshu.com/user/profile/000000000000000000000000"
+    }
+  ]
+}

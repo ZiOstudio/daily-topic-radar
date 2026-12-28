@@ -198,6 +198,10 @@ class Handler(SimpleHTTPRequestHandler):
                     "adoptedAt": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
                     "title": str(payload.get("title") or "")[:160],
                     "section": str(payload.get("section") or "")[:40],
+                    "sectionName": str(payload.get("sectionName") or "")[:60],
+                    "link": str(payload.get("link") or "")[:600],
+                    "heat": str(payload.get("heat") or "")[:240],
+                    "tag": str(payload.get("tag") or "")[:80],
                 }
             else:
                 data.pop(key, None)

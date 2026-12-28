@@ -28,7 +28,7 @@ AI_RE = re.compile(
     r"算力|芯片|Token|token|机器人|短剧|视频生成|生成式|Grok|Gemini|维普|勒索病毒|生成率", re.I)
 
 CAT = {"ai": "AI/科技", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu_questions": "知乎提问",
-       "bili_comments": "B站评论", "xiaobai_watch": "小白在看", "zhihu": "知乎", "bilibili": "B站热门",
+       "bili_comments": "B站评论", "xiaobai_watch": "小白在看", "benchmarks": "对标池", "zhihu": "知乎", "bilibili": "B站热门",
        "ai_video": "AI视频", "x": "X/推特"}
 
 
@@ -72,6 +72,65 @@ def boom_text(vals):
     if med <= 0:
         return f"最高 {fmt_count(mx)}"
     return f"最高 {fmt_count(mx)} / 中位 {fmt_count(med)}（{mx / med:.1f}×）"
+
+
+# 规则版“拆爆款”：只看标题特征（不调模型、不花钱）；有命中就给“可写切口”提示
+TITLE_RULES = [
+    ("数字清单", r"(?:\d+|[一二三四五六七八九十]+)\s*(?:个|款|招|步|种|天|分钟|页|张|条|套|大|年|周|小时)"),
+    ("疑问钩子", r"[?？]|怎么|为什么|如何|哪个|哪些|到底|凭什么|是什么"),
+    ("对比反差", r"VS|vs|对比|还是|不如|竟然|居然|反而|别再|这才是|原来"),
+    ("避坑警告", r"别|不要|避坑|小心|翻车|坑|错了|劝退|割|停止|千万别"),
+    ("教程保姆级", r"教程|保姆级|手把手|从0|零基础|入门|完整版|全流程|攻略|吃透"),
+    ("结果承诺", r"搞定|学会|提高|翻倍|拿捏|玩转|一键|直接|轻松|效率|快速"),
+    ("身份代入", r"小白|新手|普通人|打工人|学生|宝妈|程序员|文科生|零基础|上班族"),
+    ("好奇悬念", r"原来|居然|终于|真相|秘密|隐藏|亲测|实测|我如何|被.*了|选错"),
+    ("资源合集", r"合集|盘点|清单|大全|必备|收藏|推荐|工具|热榜|十大|好用"),
+]
+HOOK_TEXT = {
+    "数字清单": "数字清单式（先给数量，降低阅读门槛）",
+    "疑问钩子": "痛点提问式（先把问题抛出来）",
+    "对比反差": "对比/反差式（先制造冲突）",
+    "避坑警告": "避坑警告式（先给损失感）",
+    "教程保姆级": "教程承诺式（强调零基础也能学会）",
+    "结果承诺": "结果承诺式（先给结果/效率）",
+    "身份代入": "身份代入式（先喊对人群）",
+    "好奇悬念": "悬念/实测式（让人想点开看）",
+    "资源合集": "资源合集式（收藏向）",
+}
+
+
+def title_features(title):
+    return [name for name, pat in TITLE_RULES if re.search(pat, title or "")]
+
+
+def breakdown_text(title):
+    feats = title_features(title)
+    if not feats:
+        return ""
+    hooks = [HOOK_TEXT[f] for f in feats if f in HOOK_TEXT][:2]
+    return f"标题特征：{' / '.join(feats[:3])}；钩子：{'；'.join(hooks)}。套用：换成你的实测场景，把数字/结果放标题前半句。"
+
+
+def load_keyword_industries():
+    """行业词表：数据目录 keyword-reference.json 优先，否则用脚本目录自带的；可自己改。"""
+    for p in (BASE / "keyword-reference.json", Path(__file__).resolve().parent / "keyword-reference.json"):
+        if p.exists():
+            try:
+                d = json.loads(p.read_text(encoding="utf-8"))
+                inds = d.get("industries") if isinstance(d, dict) else d
+                out = []
+                for g in inds or []:
+                    if not isinstance(g, dict):
+                        continue
+                    name = str(g.get("name") or "").strip()
+                    words = [str(w).strip() for w in (g.get("words") or []) if str(w).strip()]
+                    if name and words:
+                        out.append({"name": name, "words": words})
+                if out:
+                    return out
+            except Exception as e:
+                print("keyword-reference 读取失败:", e)
+    return []
 ANGLES = {
     "anthropic_books": "AI 公司为什么抢旧书？数据授权、版权与“销毁”到底怎么回事？写前先核 850/851 吨等数字和原始报道。",
     "anthropic_panama": "Anthropic 最新动作是什么、对中国 AI 公司有什么影响；先看原文，别只看标题。",
@@ -283,6 +342,13 @@ def main():
             bili_c_raw = json.loads(bili_c_path.read_text(encoding="utf-8"))
         except Exception as e:
             print("bili-comments-raw 读取失败:", e)
+    bench_path = BASE / "原始快照" / day / "benchmarks-raw.json"
+    bench_raw = {}
+    if bench_path.exists():
+        try:
+            bench_raw = json.loads(bench_path.read_text(encoding="utf-8"))
+        except Exception as e:
+            print("benchmarks-raw 读取失败:", e)
 
     # 1) 收集所有 AI/科技相关条目（按用户要求：今日头条不进清单也不参与聚类）
     raw = []
@@ -411,24 +477,35 @@ def main():
                        "heat": f"B站热门榜 {bili_total} 条 · 0 命中" if bili_ch.get("ok") else "B站热门榜今天没抓到", "angle": "", "tag": "AI/科技", "placeholder": True}],
         }
 
-    # X / 推特热帖（muse-xkit 搜索 + FxEmbed 核对；没有就不加板块，自检页会标红）
+    # X / 推特精选：AI 大佬 / 热门 / 应用落地 / 高互动（muse-xkit 搜索 + FxEmbed 核对）
     x_items = []
     for it in (x_raw.get("items") or []):
         text = re.sub(r"\s+", " ", it.get("text") or "").strip()
         if not text:
             continue
         title = text if len(text) <= 90 else text[:90].rstrip() + "…"
+        cats = it.get("categories") or []
+        heat = f"X @{it.get('handle','')} · 赞 {fmt_count(it.get('likes', 0))} · 浏览 {fmt_count(it.get('views', 0))}"
+        if it.get("followers"):
+            heat += f" · 粉丝 {fmt_count(it.get('followers'))}"
         x_items.append({
             "title": title, "link": it.get("url", ""),
-            "heat": f"X @{it.get('handle','')} · 赞 {it.get('likes', 0)} · 浏览 {it.get('views', 0)}",
-            "angle": "", "tag": "X/推特",
+            "heat": heat,
+            "angle": breakdown_text(title) if cats and "应用落地" in cats else "",
+            "tag": " · ".join(cats[:2]) if cats else "X/推特",
         })
     x_section = None
     if x_items:
+        th = x_raw.get("thresholds") or {}
+        elite = x_raw.get("elite_handles") or []
         x_section = {
             "id": "x",
-            "title": "X / 推特热帖",
-            "note": "muse-xkit 搜索 + FxEmbed 核对，按点赞 + 3×转发排序。搜索结果是搜索索引混排，只保留近 7 天；点赞/浏览由 FxEmbed 核对（核对失败时用 muse-xkit 返回数据）。推文是第三方观点，不是事实。",
+            "title": "X / 推特精选",
+            "note": "muse-xkit 搜索（话题词 + 应用向词）+ EGO 浏览器读 AI 大佬主页最近推文（无 EGO 时回退 muse-xkit `from:` 搜索）+ FxEmbed 核对。只收四类：①AI 大佬（白名单：" + "、".join("@" + h for h in elite[:10]) + ("…" if len(elite) > 10 else "") + "）；"
+                    f"②AI 热门（赞 ≥ {th.get('high_likes', 2000)} 或浏览 ≥ {th.get('high_views', 300000)}）；"
+                    f"③AI 应用与落地（正文含应用/教程/工作流/工具/Agent 等关键词；非大佬账号需赞 ≥ {th.get('app_min_likes', 80)} 且粉丝 ≥ {th.get('min_followers', 2000)}）；"
+                    f"④高互动（非大佬账号需赞 ≥ {th.get('min_likes', 200)} 且粉丝 ≥ {th.get('min_followers', 2000)}）。"
+                    f"已过滤纯链接、过短、非 AI 内容、营销/收藏向水文；每个作者最多 {th.get('max_per_author', 2)} 条；只留近 7 天；按 赞 + 3×转发 + 浏览/200 排序。推文是第三方观点，不是事实。",
             "items": x_items,
         }
     # 6) 小白在问：百度 / B站 / 抖音 搜索下拉词聚合
@@ -442,7 +519,7 @@ def main():
         n_seeds = len(x.get("seeds") or [])
         q_items.append({
             "title": text,
-            "link": "https://www.baidu.com/s?wd=" + quote(text),
+            "link": "https://www.bing.com/search?q=" + quote(text),
             "heat": f"下拉词 #{qi} · {plats}" + (f" · 跨 {n_seeds} 个种子词" if n_seeds > 1 else ""),
             "angle": "", "tag": "小白在问",
         })
@@ -454,7 +531,7 @@ def main():
             "title": "小白在问",
             "note": f"百度 / B站 / 抖音 搜索下拉词聚合。用 {q_raw.get('seeds', 30)} 个种子词（{q_raw.get('seeds_base', 0)} 个固定场景词 + {q_raw.get('auto_seeds_used', 0)} 个自动新增；每天还会从高分下拉词里自动加最多 5 个新种子）"
                     f"去问三个平台的搜索下拉框，原始 {q_raw.get('total_suggestions', 0)} 条合并去重成 {q_raw.get('merged', 0)} 条，"
-                    f"按“出现平台数 + 跨种子词数 + 下拉排名”取前 {q_match_count} 条。下拉词=大家正在搜什么、问什么，只是需求线索不是事实；点标题看搜索结果。",
+                    f"按“出现平台数 + 跨种子词数 + 下拉排名”取前 {q_match_count} 条。下拉词=大家正在搜什么、问什么，只是需求线索不是事实；点标题看必应搜索结果。",
             "items": q_items,
         }
     elif q_raw.get("errors") or q_path.exists():
@@ -462,7 +539,7 @@ def main():
             "id": "questions",
             "title": "小白在问",
             "note": "今天搜索下拉词没抓到（详见页面顶部数据源自检）；每天自动重试。",
-            "items": [{"title": "今天搜索下拉词没抓到（已计入源自检）", "link": "https://www.baidu.com/", "heat": "", "angle": "", "tag": "小白在问", "placeholder": True}],
+            "items": [{"title": "今天搜索下拉词没抓到（已计入源自检）", "link": "https://www.bing.com/", "heat": "", "angle": "", "tag": "小白在问", "placeholder": True}],
         }
     # 7) 小红书·小白在问：AI 帖评论里的提问 + 问题式帖子标题 + 大家都在搜
     xhs_items = []
@@ -575,7 +652,7 @@ def main():
         watch_seen.add(title)
         watch_items.append({"title": title, "link": n.get("url", ""),
                             "heat": f"小红书 · 赞 {fmt_count(like)} · {n.get('author', '')}".strip(" ·"),
-                            "angle": "", "tag": "高赞笔记"})
+                            "angle": "", "tag": "高赞笔记", "_g": "xhs", "_m": like})
         watch_xhs_n += 1
         xhs_likes.append(like)
         if watch_xhs_n >= 8:
@@ -589,7 +666,7 @@ def main():
         is_article = (a.get("type") == "article")
         watch_items.append({"title": title, "link": a.get("url", ""),
                             "heat": f"知乎{'文章' if is_article else '回答'} · 赞同 {fmt_count(a.get('votes', 0))} · {a.get('author', '')}".strip(" ·"),
-                            "angle": "", "tag": "高赞文章" if is_article else "高赞回答"})
+                            "angle": "", "tag": "高赞文章" if is_article else "高赞回答", "_g": "zh", "_m": int(a.get("votes") or 0)})
         watch_zh_n += 1
         zh_votes.append(int(a.get("votes") or 0))
         if watch_zh_n >= 8:
@@ -604,7 +681,7 @@ def main():
         bv_seen.add(bvid)
         watch_items.append({"title": title, "link": v.get("url", ""),
                             "heat": f"B站视频 · 点赞 {fmt_count(v.get('like', 0))} · 播放 {fmt_count(v.get('view', 0))} · {v.get('owner', '')}".strip(" ·"),
-                            "angle": "", "tag": "高赞视频"})
+                            "angle": "", "tag": "高赞视频", "_g": "bv", "_m": int(v.get("like") or 0)})
         watch_bv_n += 1
         bv_likes.append(int(v.get("like") or 0))
         if watch_bv_n >= 4:
@@ -632,11 +709,21 @@ def main():
         short = txt if len(txt) <= 80 else txt[:80].rstrip() + "…"
         watch_items.append({"title": short, "link": vurl,
                             "heat": f"B站评论 · 赞 {fmt_count(like)} · 来自《{vtitle[:24]}》",
-                            "angle": "", "tag": "高赞评论"})
+                            "angle": "", "tag": "高赞评论", "_g": "bc", "_m": like})
         watch_bc_n += 1
         bc_likes.append(like)
         if watch_bc_n >= 6:
             break
+    # 规则版拆爆款：给高赞内容打标题特征/钩子，并在高互动条目上加“爆款 N×”
+    meds = {"xhs": median_value(xhs_likes), "zh": median_value(zh_votes), "bv": median_value(bv_likes), "bc": median_value(bc_likes)}
+    for it in watch_items:
+        g = it.pop("_g", None)
+        m = it.pop("_m", None)
+        med = meds.get(g, 0)
+        if m and med and m / med >= 1.2:
+            it["heat"] += f" · 爆款 {m / med:.1f}×"
+        if g != "bc":
+            it["angle"] = breakdown_text(it["title"])
     watch_section = None
     if watch_items:
         boom = "；".join(x for x in [
@@ -653,6 +740,7 @@ def main():
                     f"B站 {bili_c_raw.get('videos_total', 0)} 个视频取点赞最高 {watch_bv_n} 个 + 高赞评论 {watch_bc_n} 条。"
                     + (f"爆款倍数（最高 ÷ 中位数）：{boom}。" if boom else "")
                     +
+                    f"规则拆解：每条下方的“可写切口”是按标题特征打的标签（数字清单/疑问/避坑/教程等，规则识别、不调模型），不是 AI 判断。"
                     f"高赞说明被传播过，不等于事实、也不一定适合你；点标题回原平台核实。可以拿这里的爆款写法，去回答“小白在问”里的问题。",
             "items": watch_items,
         }
@@ -663,12 +751,50 @@ def main():
             "note": "今天高赞内容没抓到（可能浏览器未登录/被验证/空间被占用），详见页面顶部数据源自检；每天自动重试。",
             "items": [{"title": "今天小白在看没抓到（已计入源自检）", "link": "https://www.zhihu.com/", "heat": "", "angle": "", "tag": "小白在看", "placeholder": True}],
         }
+    # 7.8) 对标池（可选）：按你在 benchmark-accounts.json / config 里加的博主主页抓最近作品；默认空 = 不出现
+    bench_items = []
+    bench_accounts = bench_raw.get("accounts") or []
+    for acc in bench_accounts:
+        if not acc.get("ok"):
+            continue
+        plat = {"bilibili": "B站", "zhihu": "知乎", "xiaohongshu": "小红书", "x": "X"}.get(acc.get("platform"), acc.get("platform") or "")
+        name = acc.get("name") or ""
+        for it in sorted(acc.get("items") or [], key=lambda x: int(x.get("metric") or 0), reverse=True)[:6]:
+            title = re.sub(r"\s+", " ", it.get("title") or "").strip()
+            if not title:
+                continue
+            heat = f"{plat} · {name} · {it.get('metric_name') or '赞'} {fmt_count(it.get('metric', 0))}".strip(" ·")
+            if it.get("extra"):
+                heat += f" · {str(it.get('extra'))[:36]}"
+            bench_items.append({"title": title if len(title) <= 100 else title[:100].rstrip() + "…",
+                                "link": it.get("url", ""), "heat": heat,
+                                "angle": breakdown_text(title), "tag": "对标作品"})
+    bench_section = None
+    if bench_items:
+        ok_n = sum(1 for a in bench_accounts if a.get("ok"))
+        bench_section = {
+            "id": "benchmarks",
+            "title": "对标池",
+            "note": f"你在配置里加的博主最近作品（手动配置的对标账号，当前 {ok_n}/{len(bench_accounts)} 个账号抓到，按互动数排序，每个账号最多 6 条）。"
+                    f"没配置账号时不显示这个板块；配置方法见 README 的“对标池”。标题特征/钩子为规则拆解。",
+            "items": bench_items,
+        }
+    elif bench_raw.get("configured"):
+        bench_section = {
+            "id": "benchmarks",
+            "title": "对标池",
+            "note": "配置了对标账号，但今天没抓到（可能没登录 / 主页链接不对 / 被验证），详见页面顶部数据源自检。",
+            "items": [{"title": "今天对标池没抓到（已计入源自检）", "link": "https://www.bilibili.com/", "heat": "",
+                       "angle": "", "tag": "对标池", "placeholder": True}],
+        }
     total_hits = sum(len(v) for k, v in secs.items() if k != "今日头条")
     # 板块顺序（2026-12-28 按用户要求重排）：
-    # 小白在看 → 小白在问 → X → 小红书/知乎·小白在问 → 知乎 Top10 → AI 科技热题 → B站 AI 热搜词（AI视频）→ B站热门 → B站·小白在问
+    # 小白在看 →（可选）对标池 → 小白在问 → X → 小红书/知乎·小白在问 → 知乎 Top10 → AI 科技热题 → B站 AI 热搜词（AI视频）→ B站热门 → B站·小白在问
     sections = []
     if watch_section:
         sections.append(watch_section)
+    if bench_section:
+        sections.append(bench_section)
     if q_section:
         sections.append(q_section)
     if x_section:
@@ -698,13 +824,25 @@ def main():
         parts.append(f"B站 {bili_c_raw.get('videos_total', 0)} 个视频 {bili_c_raw.get('comments_total', 0)} 条评论里筛出 {len(bili_c_questions)} 条提问")
     if watch_items:
         parts.append(f"各平台高赞内容 {len(watch_items)} 条（小红书笔记/知乎回答/B站视频与评论）")
+    if bench_items:
+        parts.append(f"对标池 {len(bench_items)} 条（手动配置的博主作品）")
     if x_items:
         parts.append(f"X/推特 {len(x_items)} 条热帖")
+    # 关键词参考：今日热词（下拉词前 12 + 今日内容高频词）+ 可改的行业词表
+    kw_hot = [{"word": it["title"], "from": "下拉词"} for it in q_items[:12]]
+    vocab = ["AI", "DeepSeek", "Claude", "ChatGPT", "GPT", "Agent", "PPT", "视频", "绘画", "论文", "副业", "提示词",
+             "教程", "工具", "小白", "豆包", "即梦", "可灵", "小红书", "公众号", "工作", "学习", "面试", "Excel", "模型"]
+    corpus = " ".join(str(it.get("title") or "") for it in (watch_items + zhihu_q_items + xhs_items[:30] + bili_c_items + bench_items))
+    freq = sorted(((w, corpus.count(w)) for w in vocab if corpus.count(w) >= 2), key=lambda x: (-x[1], x[0]))[:8]
+    for w, c in freq:
+        kw_hot.append({"word": w, "from": f"今日内容出现 {c} 次"})
+    keyword_ref = {"today_hot": kw_hot, "industries": load_keyword_industries()}
     doc = {
         "date": day,
         "updated": dt.datetime.now().strftime("%Y-%m-%d %H:%M（北京）自动生成"),
         "note": "这里只列热度和来源链接，不替你选、不写稿。原始快照：" + " + ".join(parts) + "；热榜标题不是事实，写前先点链接核实。",
         "sections": sections,
+        "keyword_ref": keyword_ref,
         "source_meta": {
             "trendradar_txt": str(txt), "trendradar_titles": total_hits,
             "intel_json": str(intel_path) if intel_path else "", "intel_items": intel.get("stats", {}).get("items", 0),
@@ -720,6 +858,7 @@ def main():
             "bili_videos": bili_c_raw.get("videos_total", 0), "bili_comments": bili_c_raw.get("comments_total", 0),
             "bili_questions": len(bili_c_questions),
             "xiaobai_watch": len(watch_items),
+            "benchmarks": len(bench_items),
             "x_json": str(x_path) if x_path.exists() else "", "x_items": len(x_items),
         },
     }

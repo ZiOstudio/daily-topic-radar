@@ -20,10 +20,10 @@ from radar_config import CFG
 BASE = Path(CFG["data_dir"])
 MIRROR_DIR = (CFG.get("mirror_dir") or "").strip()
 CAT = {"ai": "AI/科技", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu_questions": "知乎提问",
-       "bili_comments": "B站评论", "xiaobai_watch": "小白在看", "zhihu": "知乎", "bilibili": "B站热门",
+       "bili_comments": "B站评论", "xiaobai_watch": "小白在看", "benchmarks": "对标池", "zhihu": "知乎", "bilibili": "B站热门",
        "ai_video": "AI视频", "x": "X/推特"}
-# 哪些板块的选题带“已采纳”按钮（小白在问什么 + 小白在看什么）
-ADOPT_SECTIONS = {"questions", "xhs_questions", "zhihu_questions", "bili_comments", "xiaobai_watch"}
+# 哪些板块的选题带“已采纳”按钮（小白在看/小白在问 + 可选对标池）
+ADOPT_SECTIONS = {"questions", "xhs_questions", "zhihu_questions", "bili_comments", "xiaobai_watch", "benchmarks"}
 
 
 def load_health():
@@ -241,6 +241,45 @@ def build_weekly(docs, latest_date):
     }
 
 
+def render_keyword_ref(doc):
+    """页面顶部可展开的“关键词参考”：今日热词 + 行业词表（点词跳必应搜索）。"""
+    kr = (doc or {}).get("keyword_ref") or {}
+    hot = kr.get("today_hot") or []
+    inds = kr.get("industries") or []
+    if not hot and not inds:
+        return ""
+
+    def chip(item):
+        if isinstance(item, dict):
+            word, frm = item.get("word") or "", item.get("from") or ""
+        else:
+            word, frm = str(item), ""
+        word = str(word).strip()
+        if not word:
+            return ""
+        href = "https://www.bing.com/search?q=" + urllib.parse.quote(word)
+        tip = f' title="{esc(frm)}"' if frm else ""
+        return f'<a class="kw-chip" href="{href}" target="_blank" rel="noopener"{tip}>{esc(word)}</a>'
+
+    hot_html = "".join(chip(x) for x in hot[:24])
+    groups = []
+    for g in inds:
+        chips = "".join(chip({"word": w}) for w in (g.get("words") or [])[:12])
+        if not chips:
+            continue
+        groups.append(f'<div class="kw-group"><div class="kw-name">{esc(g.get("name", ""))}</div><div class="kw-chips">{chips}</div></div>')
+    if not hot_html and not groups:
+        return ""
+    return (
+        f'<details class="kwref"><summary>关键词参考 · 今日热词 {len(hot[:24])} 个 + {len(groups)} 个行业词表'
+        f'<span class="kw-hint">点开看；点词跳必应搜索</span></summary>'
+        f'<div class="kwref-body">'
+        + (f'<div class="kw-group kw-hot"><div class="kw-name">今日热词</div><div class="kw-chips">{hot_html}</div></div>' if hot_html else "")
+        + f'<div class="kw-grid">{"".join(groups)}</div>'
+        + '</div></details>'
+    )
+
+
 def render_html(docs, weekly):
     latest = docs[0]
     dates = [d["date"] for d in docs]
@@ -294,7 +333,7 @@ def render_html(docs, weekly):
             if c not in cats:
                 cats.append(c)
     # 周榜分类顺序与每日板块顺序一致：小白在看/在问 → 知乎 → AI 科技 + AI视频 → B站 → X
-    cat_pref = ["小白在看", "小白在问", "X/推特", "小红书提问", "知乎提问", "知乎", "AI/科技", "AI视频", "B站热门", "B站评论"]
+    cat_pref = ["小白在看", "对标池", "小白在问", "X/推特", "小红书提问", "知乎提问", "知乎", "AI/科技", "AI视频", "B站热门", "B站评论"]
     cats.sort(key=lambda c: cat_pref.index(c) if c in cat_pref else len(cat_pref))
     chips = '<button class="chip active" data-cat="all">全部</button>' + "".join(
         f'<button class="chip" data-cat="{esc(c)}">{esc(c)}</button>' for c in cats
@@ -321,10 +360,10 @@ def render_html(docs, weekly):
     total_daily = counts[latest["date"]]
     ai_count = len((latest.get("sections") or [{}])[0].get("items", []))
     sec_labels = {"ai": "AI / 科技热题", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu_questions": "知乎提问",
-                  "bili_comments": "B站评论提问", "xiaobai_watch": "小白在看", "zhihu": "知乎 Top10", "bilibili": "B站热门",
+                  "bili_comments": "B站评论提问", "xiaobai_watch": "小白在看", "benchmarks": "对标池", "zhihu": "知乎 Top10", "bilibili": "B站热门",
                   "ai_video": "B站热搜词", "x": "X / 推特"}
     sec_short = {"ai": "AI科技", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu_questions": "知乎提问",
-                 "bili_comments": "B站评论", "xiaobai_watch": "小白在看", "zhihu": "知乎", "bilibili": "B站热门",
+                 "bili_comments": "B站评论", "xiaobai_watch": "小白在看", "benchmarks": "对标池", "zhihu": "知乎", "bilibili": "B站热门",
                  "ai_video": "B站热搜", "x": "X推特"}
     latest_secs = [s for s in latest.get("sections", []) if s.get("id")]
     plat_sub = " · ".join(sec_short.get(s.get("id"), s.get("title", "")) for s in latest_secs)
@@ -485,6 +524,7 @@ checkUpdate();
                 .replace("__HEALTH_STRIP__", render_health_strip(load_health()))
                 .replace("__DAILY_CHIPS__", daily_chips)
                 .replace("__WEEKLY_CHART__", weekly_chart)
+                .replace("__KEYWORD_REF__", render_keyword_ref(latest))
                 .replace("__FAVICON__", favicon_uri())
                 .replace("__BUILD_VERSION__", str(build_version(docs)))
                 .replace("__LATEST_DATE__", esc(latest["date"])))

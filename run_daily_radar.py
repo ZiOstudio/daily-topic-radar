@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """[INPUT] 配置（radar_config.py：tools 目录里的 TrendRadar / intel-radar / muse-xkit + 可选 FxEmbed）、当天日期
-[OUTPUT] 数据目录 原始快照\\<日期>\\ 下的原始热榜、intel JSON、x-raw.json、channels-raw.json（B站热门）、questions-raw.json（搜索下拉词）、xhs-raw.json（小红书·小白在问，可选）、zhihu-questions-raw.json（知乎提问，可选）、bili-comments-raw.json（B站评论提问，可选）、日志与 daily-raw.md
+[OUTPUT] 数据目录 原始快照\\<日期>\\ 下的原始热榜、intel JSON、x-raw.json、channels-raw.json（B站热门）、questions-raw.json（搜索下拉词）、xhs-raw.json（小红书·小白在问，可选）、zhihu-questions-raw.json（知乎提问，可选）、bili-comments-raw.json（B站评论提问，可选）、benchmarks-raw.json（对标池，可选）、日志与 daily-raw.md
 [POS] 每日选题雷达只做“采集+整理原始信号”；选题筛选/写文件由主 Bot 按当日快照完成
 [PROTOCOL] 变更时更新本头部，然后检查 AGENTS.md；路径一律从 radar_config 取，不写死本机
 """
@@ -219,8 +219,26 @@ def main():
             except Exception as e:
                 (snap / "bili-comments-run.log").write_text(f"ERROR {type(e).__name__}: {e}", encoding="utf-8")
                 print("[fetch_bili_comments] ERROR", e)
-        else:
-            print("[fetch_bili_comments] reuse", bili_c_json)
+    else:
+        print("[fetch_bili_comments] reuse", bili_c_json)
+
+    # 5.8) 对标池（可选：只有配置了 benchmark_accounts / 数据目录 benchmark-accounts.json 才会有数据）
+    bench_json = snap / "benchmarks-raw.json"
+    need_bench = not args.reuse or not bench_json.exists()
+    if need_bench:
+        started_b = dt.datetime.now()
+        try:
+            env_b = os.environ.copy()
+            env_b.update(env_extra)
+            p = subprocess.run([sys.executable, "-X", "utf8", str(Path(__file__).resolve().parent / "fetch_benchmarks.py"), "--day", day],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=660, env=env_b)
+            (snap / "benchmarks-run.log").write_text((p.stdout or "") + "\n" + (p.stderr or ""), encoding="utf-8")
+            print(f"[fetch_benchmarks] rc={p.returncode} secs={int((dt.datetime.now()-started_b).total_seconds())}")
+        except Exception as e:
+            (snap / "benchmarks-run.log").write_text(f"ERROR {type(e).__name__}: {e}", encoding="utf-8")
+            print("[fetch_benchmarks] ERROR", e)
+    else:
+        print("[fetch_benchmarks] reuse", bench_json)
 
     # 6) daily-raw.md
     lines = [f"# 每日选题雷达·原始信号 {day}", ""]
@@ -357,6 +375,20 @@ def main():
                 lines.append(f"- 今天B站评论没抓到：{'; '.join((bd.get('errors') or [])[:2]) or '未知原因'}")
         else:
             lines.append("- 未取得 bili-comments-raw.json。")
+    if (snap / "benchmarks-raw.json").exists():
+        try:
+            bnd = json.loads((snap / "benchmarks-raw.json").read_text(encoding="utf-8"))
+        except Exception:
+            bnd = {}
+        if bnd.get("configured"):
+            lines.append("")
+            lines.append("## 9. 对标池（手动配置的博主最近作品）")
+            lines.append(f"- 配置 {bnd.get('configured')} 个账号，成功 {sum(1 for a in bnd.get('accounts') or [] if a.get('ok'))} 个")
+            for acc in bnd.get("accounts") or []:
+                if acc.get("ok"):
+                    lines.append(f"- {acc.get('platform')} · {acc.get('name')}：{len(acc.get('items') or [])} 条作品")
+                else:
+                    lines.append(f"- {acc.get('platform')} · {acc.get('name')}：没抓到（{acc.get('error', '')[:60]}）")
     (snap / "daily-raw.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("SNAP", snap)
     print("files", [p.name for p in snap.iterdir() if p.is_file()])
