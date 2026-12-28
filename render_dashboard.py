@@ -294,7 +294,7 @@ def render_html(docs, weekly):
             if c not in cats:
                 cats.append(c)
     # 周榜分类顺序与每日板块顺序一致：小白在看/在问 → 知乎 → AI 科技 + AI视频 → B站 → X
-    cat_pref = ["小白在看", "小白在问", "小红书提问", "知乎提问", "知乎", "AI/科技", "AI视频", "B站热门", "B站评论", "X/推特"]
+    cat_pref = ["小白在看", "小白在问", "X/推特", "小红书提问", "知乎提问", "知乎", "AI/科技", "AI视频", "B站热门", "B站评论"]
     cats.sort(key=lambda c: cat_pref.index(c) if c in cat_pref else len(cat_pref))
     chips = '<button class="chip active" data-cat="all">全部</button>' + "".join(
         f'<button class="chip" data-cat="{esc(c)}">{esc(c)}</button>' for c in cats

@@ -147,7 +147,7 @@ def main():
     else:
         print("[fetch_channels] reuse", ch_json)
 
-    # 5) 搜索下拉词（小白都在问）：百度 / B站 / 抖音下拉词，失败只降级
+    # 5) 搜索下拉词（小白在问）：百度 / B站 / 抖音下拉词，失败只降级
     q_json = snap / "questions-raw.json"
     need_q = not args.reuse or not q_json.exists()
     if need_q:
@@ -165,7 +165,7 @@ def main():
     else:
         print("[fetch_questions] reuse", q_json)
 
-    # 5.5) 小红书·小白都在问（可选：xhs_enabled=true 且本机 ego 浏览器已登录小红书；失败只降级）
+    # 5.5) 小红书·小白在问（可选：xhs_enabled=true 且本机 ego 浏览器已登录小红书；失败只降级）
     if CFG.get("xhs_enabled"):
         xhs_json = snap / "xhs-raw.json"
         need_xhs = not args.reuse or not xhs_json.exists()
@@ -293,7 +293,7 @@ def main():
     else:
         lines.append("- 未取得 channels-raw.json。")
     lines.append("")
-    lines.append("## 5. 搜索下拉词（小白都在问：百度 / B站 / 抖音）")
+    lines.append("## 5. 搜索下拉词（小白在问：百度 / B站 / 抖音）")
     if q_json.exists():
         try:
             qd = json.loads(q_json.read_text(encoding="utf-8"))
@@ -309,7 +309,7 @@ def main():
         lines.append("- 未取得 questions-raw.json。")
     if CFG.get("xhs_enabled") or (snap / "xhs-raw.json").exists():
         lines.append("")
-        lines.append("## 6. 小红书·小白都在问（帖子评论里的提问，ego 浏览器真人式操作）")
+        lines.append("## 6. 小红书·小白在问（帖子评论里的提问，ego 浏览器真人式操作）")
         if (snap / "xhs-raw.json").exists():
             try:
                 xd = json.loads((snap / "xhs-raw.json").read_text(encoding="utf-8"))

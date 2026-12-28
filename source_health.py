@@ -203,9 +203,9 @@ def main():
     add("trendradar", "TrendRadar（10 平台热榜，已去今日头条）", lambda: check_trendradar(day, snap))
     add("intel", "intel-radar（AI 垂类源）", lambda: check_intel(day, snap))
     add("bilibili", "B站热门榜（bilibili.com）", lambda: check_bilibili(day, snap))
-    add("questions", "搜索下拉词（小白都在问：百度 / B站 / 抖音）", lambda: check_questions(day, snap))
+    add("questions", "搜索下拉词（小白在问：百度 / B站 / 抖音）", lambda: check_questions(day, snap))
     if (snap / "xhs-raw.json").exists():
-        add("xhs", "小红书·小白都在问（ego 浏览器）", lambda: check_xhs(day, snap))
+        add("xhs", "小红书·小白在问（ego 浏览器）", lambda: check_xhs(day, snap))
     if (snap / "zhihu-questions-raw.json").exists():
         add("zhihu_questions", "知乎提问（ego 浏览器）", lambda: check_zhihu(day, snap))
     if (snap / "bili-comments-raw.json").exists():

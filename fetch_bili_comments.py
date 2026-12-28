@@ -56,7 +56,7 @@ try {
           if (m[1] && title && !seen.has(m[1])) seen.set(m[1], { bvid: m[1], title });
         }
         const all = [...seen.values()];
-        // 只留 AI 相关标题（防止“AI副业”搜出的 Excel 教程混进小白都在看/评论）
+        // 只留 AI 相关标题（防止“AI副业”搜出的 Excel 教程混进小白在看/评论）
         const aiRe = /AI|人工智能|大模型|智能体|Agent|AIGC|DeepSeek|Claude|GPT|Gemini|Grok|Kimi|通义|文心|豆包|即梦|可灵|Cursor|Copilot|OpenAI|Anthropic|提示词/i;
         const rel = all.filter((v) => aiRe.test(v.title));
         return { body, videos: (rel.length ? rel : all).slice(0, 12), aiMatched: rel.length };

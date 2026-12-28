@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """[INPUT] 配置 radar_config.CFG（代理、question_seeds 可选）；百度 / B站 / 抖音的搜索下拉词公开接口（免登录、免 Key）
 [OUTPUT] 数据目录 原始快照\\<日期>\\questions-raw.json —— 三个平台对 30 个 AI 入门种子词的搜索下拉词，合并去重后按跨平台/跨种子命中排序
-[POS] 每日选题雷达的“小白都在问”源：用搜索下拉词反映大家当下在搜什么、问什么；只读公开接口，不做登录、不绕风控
+[POS] 每日选题雷达的“小白在问”源：用搜索下拉词反映大家当下在搜什么、问什么；只读公开接口，不做登录、不绕风控
 [PROTOCOL] 变更时更新此头部，然后检查 AGENTS.md；下拉词是需求线索，不代表事实
 """
 from __future__ import annotations

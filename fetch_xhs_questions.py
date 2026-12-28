@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """[INPUT] 配置 radar_config.CFG：xhs_enabled / xhs_keywords / xhs_notes_per_keyword / xhs_space_id / ego 浏览器已登录小红书（EDGE 空间）
 [OUTPUT] 数据目录 原始快照\\<日期>\\xhs-raw.json —— 小红书 AI 相关笔记 + 评论（提取出评论里的提问和“大家都在搜”）
-[POS] 每日选题雷达的“小红书·小白都在问”源：经 ego-browser 真人式操作（搜索→点笔记→读评论），不直连深链、不绕验证；失败只降级
+[POS] 每日选题雷达的“小红书·小白在问”源：经 ego-browser 真人式操作（搜索→点笔记→读评论），不直连深链、不绕验证；失败只降级
 [PROTOCOL] 变更时更新此头部，然后检查 AGENTS.md；评论/标题只是线索，不是事实
 """
 from __future__ import annotations

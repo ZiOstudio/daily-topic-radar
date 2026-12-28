@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """[INPUT] 配置（radar_config.py）+ 原始快照/<日期>/ 的 trendradar-*.txt、intel-radar.json、x-raw.json、channels-raw.json
-[OUTPUT] 数据目录 topics-<日期>.json —— 每日选题清单（AI/科技热题 + 小白都在问 + 知乎 Top10 + B站热门AI视频 + B站 AI热词 + X/推特热帖；已去掉今日头条与抖音板块）
+[OUTPUT] 数据目录 topics-<日期>.json —— 每日选题清单（AI/科技热题 + 小白在问 + 知乎 Top10 + B站热门AI视频 + B站 AI热词 + X/推特热帖；已去掉今日头条与抖音板块）
 [POS] 每日选题自动整理器：代替人工从原始热榜里一条条抄；主 Bot 可直接用它，再视情况补切口
 [PROTOCOL] 变更时更新本头部，然后检查 AGENTS.md；只读原始快照，不改原始数据
 """
@@ -408,11 +408,11 @@ def main():
     if x_items:
         x_section = {
             "id": "x",
-            "title": "X / 推特 AI 热帖（muse-xkit 搜索 + FxEmbed 核对，按点赞 + 3×转发排序）",
-            "note": "搜索结果是搜索索引混排，只保留近 7 天；点赞/浏览由 FxEmbed 核对（核对失败时用 muse-xkit 返回数据）。推文是第三方观点，不是事实。",
+            "title": "X / 推特热帖",
+            "note": "muse-xkit 搜索 + FxEmbed 核对，按点赞 + 3×转发排序。搜索结果是搜索索引混排，只保留近 7 天；点赞/浏览由 FxEmbed 核对（核对失败时用 muse-xkit 返回数据）。推文是第三方观点，不是事实。",
             "items": x_items,
         }
-    # 6) 小白都在问：百度 / B站 / 抖音 搜索下拉词聚合
+    # 6) 小白在问：百度 / B站 / 抖音 搜索下拉词聚合
     Q_PLAT = {"baidu": "百度", "bilibili": "B站", "douyin": "抖音"}
     q_items = []
     for qi, x in enumerate((q_raw.get("items") or [])[:25], 1):
@@ -432,8 +432,8 @@ def main():
     if q_items:
         q_section = {
             "id": "questions",
-            "title": "小白都在问（百度 / B站 / 抖音 搜索下拉词聚合）",
-            "note": f"用 {q_raw.get('seeds', 30)} 个种子词（{q_raw.get('seeds_base', 0)} 个固定场景词 + {q_raw.get('auto_seeds_used', 0)} 个自动新增；每天还会从高分下拉词里自动加最多 5 个新种子）"
+            "title": "小白在问",
+            "note": f"百度 / B站 / 抖音 搜索下拉词聚合。用 {q_raw.get('seeds', 30)} 个种子词（{q_raw.get('seeds_base', 0)} 个固定场景词 + {q_raw.get('auto_seeds_used', 0)} 个自动新增；每天还会从高分下拉词里自动加最多 5 个新种子）"
                     f"去问三个平台的搜索下拉框，原始 {q_raw.get('total_suggestions', 0)} 条合并去重成 {q_raw.get('merged', 0)} 条，"
                     f"按“出现平台数 + 跨种子词数 + 下拉排名”取前 {q_match_count} 条。下拉词=大家正在搜什么、问什么，只是需求线索不是事实；点标题看搜索结果。",
             "items": q_items,
@@ -441,11 +441,11 @@ def main():
     elif q_raw.get("errors") or q_path.exists():
         q_section = {
             "id": "questions",
-            "title": "小白都在问（百度 / B站 / 抖音 搜索下拉词聚合）",
+            "title": "小白在问",
             "note": "今天搜索下拉词没抓到（详见页面顶部数据源自检）；每天自动重试。",
             "items": [{"title": "今天搜索下拉词没抓到（已计入源自检）", "link": "https://www.baidu.com/", "heat": "", "angle": "", "tag": "小白在问", "placeholder": True}],
         }
-    # 7) 小红书·小白都在问：AI 帖评论里的提问 + 问题式帖子标题 + 大家都在搜
+    # 7) 小红书·小白在问：AI 帖评论里的提问 + 问题式帖子标题 + 大家都在搜
     xhs_items = []
     xhs_questions = xhs_raw.get("questions") or []
     xhs_titles = xhs_raw.get("question_titles") or []
@@ -475,7 +475,7 @@ def main():
     if xhs_items:
         xhs_section = {
             "id": "xhs_questions",
-            "title": "小红书 · 小白都在问（AI 帖评论里的提问 + 帖子）",
+            "title": "小红书 · 小白在问",
             "note": f"小红书搜了 {len(xhs_raw.get('keywords_done') or [])}/{len(xhs_raw.get('keywords') or [])} 个 AI 关键词，点开 {xhs_raw.get('notes_total', 0)} 篇笔记读评论，"
                     f"共 {xhs_raw.get('comments_total', 0)} 条评论 → 筛出 {len(xhs_questions)} 条评论提问、{len(xhs_titles)} 条问题式帖子标题和 {len(xhs_related)} 个“大家都在搜”。"
                     f"评论是用户原话、不是事实；点标题回原帖/搜索结果核实。",
@@ -484,7 +484,7 @@ def main():
     elif xhs_path.exists():
         xhs_section = {
             "id": "xhs_questions",
-            "title": "小红书 · 小白都在问（AI 帖评论里的提问 + 帖子）",
+            "title": "小红书 · 小白在问",
             "note": "今天小红书没抓到（可能浏览器未登录/被验证/空间被占用），详见页面顶部数据源自检；每天自动重试。",
             "items": [{"title": "今天小红书没抓到（已计入源自检）", "link": "https://www.xiaohongshu.com/", "heat": "", "angle": "", "tag": "小红书提问", "placeholder": True}],
         }
@@ -502,7 +502,7 @@ def main():
     if zhihu_q_items:
         zhihu_q_section = {
             "id": "zhihu_questions",
-            "title": "知乎 · 小白都在问（AI 相关问题）",
+            "title": "知乎 · 小白在问",
             "note": f"用 {len(zhihu_q_raw.get('keywords') or [])} 个 AI 关键词在知乎搜索（ego 浏览器登录态）：去重 {zhihu_q_raw.get('questions_total', 0)} 个问题，"
                     f"按“命中关键词数 + 赞同数”取前 {len(zhihu_q_items)} 条。问题是大家找答案的需求线索、不是事实；点标题回原问题核实。",
             "items": zhihu_q_items,
@@ -510,7 +510,7 @@ def main():
     elif zhihu_q_path.exists():
         zhihu_q_section = {
             "id": "zhihu_questions",
-            "title": "知乎 · 小白都在问（AI 相关问题）",
+            "title": "知乎 · 小白在问",
             "note": "今天知乎没抓到（可能浏览器未登录/被验证/空间被占用），详见页面顶部数据源自检；每天自动重试。",
             "items": [{"title": "今天知乎提问没抓到（已计入源自检）", "link": "https://www.zhihu.com/", "heat": "", "angle": "", "tag": "知乎提问", "placeholder": True}],
         }
@@ -529,7 +529,7 @@ def main():
     if bili_c_items:
         bili_c_section = {
             "id": "bili_comments",
-            "title": "B站 · 小白都在问（AI 视频评论里的提问）",
+            "title": "B站 · 小白在问",
             "note": f"B站搜了 {len(bili_c_raw.get('keywords_done') or [])}/{len(bili_c_raw.get('keywords') or [])} 个 AI 关键词，打开 {bili_c_raw.get('videos_total', 0)} 个视频，"
                     f"读 {bili_c_raw.get('comments_total', 0)} 条评论（含回复）→ 筛出 {len(bili_c_questions)} 条提问，取前 {len(bili_c_items)} 条。"
                     f"评论是用户原话、不是事实；点标题回视频页核实。",
@@ -538,11 +538,11 @@ def main():
     elif bili_c_path.exists():
         bili_c_section = {
             "id": "bili_comments",
-            "title": "B站 · 小白都在问（AI 视频评论里的提问）",
+            "title": "B站 · 小白在问",
             "note": "今天B站评论没抓到（可能浏览器未登录/被验证/空间被占用），详见页面顶部数据源自检；每天自动重试。",
             "items": [{"title": "今天B站评论没抓到（已计入源自检）", "link": "https://www.bilibili.com/", "heat": "", "angle": "", "tag": "评论提问", "placeholder": True}],
         }
-    # 7.7) 小白都在看：各平台高赞内容（小红书高赞笔记 / 知乎高赞回答与文章 / B站高赞视频与高赞评论）
+    # 7.7) 小白在看：各平台高赞内容（小红书高赞笔记 / 知乎高赞回答与文章 / B站高赞视频与高赞评论）
     watch_items = []
     watch_xhs_n = watch_zh_n = watch_bv_n = watch_bc_n = 0
     watch_seen = set()
@@ -617,28 +617,30 @@ def main():
     if watch_items:
         watch_section = {
             "id": "xiaobai_watch",
-            "title": "小白都在看（各平台高赞内容：笔记 / 回答 / 视频 / 评论）",
-            "note": f"和上面“小白都在问”（需求线索）分开：这里列 AI 领域已经拿到高赞的内容（供给/爆款参考）——"
+            "title": "小白在看",
+            "note": f"各平台高赞内容（笔记 / 回答 / 视频 / 评论）。和“小白在问”（需求线索）分开：这里列 AI 领域已经拿到高赞的内容（供给/爆款参考）——"
                     f"小红书 {len(xhs_raw.get('notes') or [])} 篇 AI 笔记取赞最高 {watch_xhs_n} 条、知乎搜索高赞回答/文章取前 {watch_zh_n} 条、"
                     f"B站 {bili_c_raw.get('videos_total', 0)} 个视频取点赞最高 {watch_bv_n} 个 + 高赞评论 {watch_bc_n} 条。"
-                    f"高赞说明被传播过，不等于事实、也不一定适合你；点标题回原平台核实。可以拿这里的爆款写法，去回答“小白都在问”里的问题。",
+                    f"高赞说明被传播过，不等于事实、也不一定适合你；点标题回原平台核实。可以拿这里的爆款写法，去回答“小白在问”里的问题。",
             "items": watch_items,
         }
     elif xhs_path.exists() or zhihu_q_path.exists() or bili_c_path.exists():
         watch_section = {
             "id": "xiaobai_watch",
-            "title": "小白都在看（各平台高赞内容：笔记 / 回答 / 视频 / 评论）",
+            "title": "小白在看",
             "note": "今天高赞内容没抓到（可能浏览器未登录/被验证/空间被占用），详见页面顶部数据源自检；每天自动重试。",
-            "items": [{"title": "今天小白都在看没抓到（已计入源自检）", "link": "https://www.zhihu.com/", "heat": "", "angle": "", "tag": "小白在看", "placeholder": True}],
+            "items": [{"title": "今天小白在看没抓到（已计入源自检）", "link": "https://www.zhihu.com/", "heat": "", "angle": "", "tag": "小白在看", "placeholder": True}],
         }
     total_hits = sum(len(v) for k, v in secs.items() if k != "今日头条")
     # 板块顺序（2026-12-28 按用户要求重排）：
-    # 小白都在看 → 小白都在问 → 小红书/知乎提问 → 知乎 Top10 → AI 科技热题 → B站 AI 热搜词（AI视频）→ B站热门 → B站评论提问 → X
+    # 小白在看 → 小白在问 → X → 小红书/知乎·小白在问 → 知乎 Top10 → AI 科技热题 → B站 AI 热搜词（AI视频）→ B站热门 → B站·小白在问
     sections = []
     if watch_section:
         sections.append(watch_section)
     if q_section:
         sections.append(q_section)
+    if x_section:
+        sections.append(x_section)
     if xhs_section:
         sections.append(xhs_section)
     if zhihu_q_section:
@@ -650,8 +652,6 @@ def main():
         sections.append(bili_hot_section)
     if bili_c_section:
         sections.append(bili_c_section)
-    if x_section:
-        sections.append(x_section)
     parts = [f"TrendRadar 10 平台（已去掉今日头条）{total_hits} 条榜单标题",
              f"intel-radar 免费源 {intel.get('stats', {}).get('items', 0)} 条"]
     if bili_ch.get("ok"):
