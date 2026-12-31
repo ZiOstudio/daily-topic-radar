@@ -617,10 +617,10 @@ async function setAdopted(key, want, payload){
     if (!res.ok || !data.ok) throw new Error(data.error || 'http');
     if (want) {
       ADOPTED[key] = Object.assign({}, payload || {}, { adoptedAt: data.adoptedAt });
-      showToast('已标记为已采纳');
+      showToast(data.pool === 'added' ? '已采纳，并补进选题池候选' : (data.pool === 'exists' ? '已采纳（选题池已有这条）' : '已标记为已采纳'));
     } else {
       delete ADOPTED[key];
-      showToast('已取消采纳');
+      showToast(data.pool === 'removed' ? '已取消采纳，已从选题池撤回' : '已取消采纳');
     }
     applyAdopted();
     renderAdopted();

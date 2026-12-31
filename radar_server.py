@@ -60,6 +60,106 @@ def save_adopted(d):
     os.replace(tmp, ADOPTED_PATH)
 
 
+POOL_PATH = Path(str(CFG.get("pool_path") or "").strip()).expanduser() if str(CFG.get("pool_path") or "").strip() else None
+
+
+def find_viral_card(title):
+    """按标题在最新的爆款选题-*.json 里找卡片（已采纳 → 选题池自动入库用）。"""
+    try:
+        for f in sorted(BASE.glob("爆款选题-*.json"), reverse=True):
+            doc = json.loads(f.read_text(encoding="utf-8"))
+            for it in doc.get("items") or []:
+                if str(it.get("title") or "").strip() == title:
+                    return it
+    except Exception:
+        pass
+    return None
+
+
+def pool_block(key, title, card, adopted_at):
+    """按 选题池.md 的标准格式拼一条候选；带 radar-adopt 标记，取消采纳时只删这条。"""
+    lines = [f"### {title}", f"<!-- radar-adopt:{key} -->"]
+    src = card.get("source") or "YouTube 视频"
+    link = card.get("link") or ""
+    lines.append(f"- 来源：爆款选题（{src}）" + (f" · {link}" if link else ""))
+    if card.get("heat"):
+        lines.append(f"- 数据（如有）：{card['heat']}")
+    if card.get("angle"):
+        lines.append(f"- 为什么值得写：{card['angle']}")
+    lines.append("- 读者是谁：（待补，写稿前填）")
+    lines.append("- 我能提供的素材：（待补，写稿前填：实测截图 / 国内数据 / 个人经历）")
+    outputs = card.get("outputs") or ["公众号长稿", "短视频", "短文"]
+    if isinstance(outputs, str):
+        outputs = [outputs]
+    lines.append(f"- 可产出：{' / '.join(outputs)}")
+    lines.append("- 类型：B")
+    lines.append("- 状态：候选")
+    lines.append(f"- 采纳时间：{adopted_at}")
+    return "\n".join(lines)
+
+
+def pool_add(key, title, card, adopted_at):
+    """把已采纳的爆款选题追加进 选题池.md 的“## 候选”末尾；返回 added / exists / skipped。"""
+    if POOL_PATH is None:
+        return "skipped"
+    marker = f"<!-- radar-adopt:{key} -->"
+    try:
+        text = POOL_PATH.read_text(encoding="utf-8") if POOL_PATH.exists() else "# 选题池\n\n## 候选\n"
+    except Exception:
+        return "skipped"
+    if marker in text:
+        return "exists"
+    block = pool_block(key, title, card, adopted_at)
+    m = re.search(r"(?m)^## 候选\s*$", text)
+    if m:
+        rest = text[m.end():]
+        nxt = re.search(r"(?m)^## ", rest)
+        if nxt:
+            pos = m.end() + nxt.start()
+            text = text[:pos].rstrip("\n") + "\n\n" + block + "\n\n" + text[pos:]
+        else:
+            text = text.rstrip("\n") + "\n\n" + block + "\n"
+    else:
+        text = text.rstrip("\n") + "\n\n## 候选\n\n" + block + "\n"
+    tmp = POOL_PATH.with_suffix(".md.tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, POOL_PATH)
+    return "added"
+
+
+def pool_remove(key):
+    """取消采纳：按 radar-adopt 标记删掉那一整块（只删我们写进去的）；返回是否删了。"""
+    if POOL_PATH is None or not POOL_PATH.exists():
+        return False
+    marker = f"<!-- radar-adopt:{key} -->"
+    try:
+        lines = POOL_PATH.read_text(encoding="utf-8").splitlines()
+    except Exception:
+        return False
+    if marker not in [l.strip() for l in lines]:
+        return False
+    i = [l.strip() for l in lines].index(marker)
+    start = i
+    while start - 1 >= 0 and not lines[start - 1].startswith("### "):
+        start -= 1
+    if start > 0 and lines[start - 1].startswith("### "):
+        start -= 1
+    end = i + 1
+    while end < len(lines) and not lines[end].startswith("### ") and not lines[end].startswith("## "):
+        end += 1
+    while end - 1 > i and not lines[end - 1].strip():
+        end -= 1
+    new_lines = lines[:start] + lines[end:]
+    # 接缝处若出现连续空行，收成一个，撤回到添加前的样子
+    while 0 < start < len(new_lines) and new_lines[start - 1].strip() == "" and new_lines[start].strip() == "":
+        del new_lines[start]
+    text = "\n".join(new_lines) + "\n"
+    tmp = POOL_PATH.with_suffix(".md.tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, POOL_PATH)
+    return True
+
+
 def build_version():
     # 必须与 render_dashboard.py 写入页面的 BUILD_VERSION 完全一致：只看 topics-*.json。
     # 不能把 index.html 的 mtime 混进来，否则页面会误判“有新数据”无限刷新。
@@ -400,11 +500,13 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json(400, b'{"error":"invalid key"}')
             return
         want = bool(payload.get("adopted"))
+        pool = "skipped"
         with _ADOPT_LOCK:
             data = load_adopted()
             if want:
+                adopted_at = dt.datetime.now().astimezone().isoformat(timespec="seconds")
                 data[key] = {
-                    "adoptedAt": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+                    "adoptedAt": adopted_at,
                     "title": str(payload.get("title") or "")[:160],
                     "section": str(payload.get("section") or "")[:40],
                     "sectionName": str(payload.get("sectionName") or "")[:60],
@@ -412,15 +514,28 @@ class Handler(SimpleHTTPRequestHandler):
                     "heat": str(payload.get("heat") or "")[:240],
                     "tag": str(payload.get("tag") or "")[:80],
                 }
+                if str(payload.get("section") or "") == "viral":
+                    try:
+                        card = find_viral_card(str(payload.get("title") or ""))
+                        if card is not None:
+                            pool = pool_add(key, str(payload.get("title") or ""), card, adopted_at)
+                    except Exception as e:
+                        pool = "error: " + str(e)[:60]
             else:
                 data.pop(key, None)
+                try:
+                    if pool_remove(key):
+                        pool = "removed"
+                except Exception:
+                    pool = "error"
             try:
                 save_adopted(data)
             except Exception as e:
                 self._send_json(500, json.dumps({"error": str(e)[:120]}, ensure_ascii=False).encode("utf-8"))
                 return
         body = json.dumps({"ok": True, "key": key, "adopted": want,
-                           "adoptedAt": data[key]["adoptedAt"] if want else None}, ensure_ascii=False).encode("utf-8")
+                           "adoptedAt": data[key]["adoptedAt"] if want else None,
+                           "pool": pool}, ensure_ascii=False).encode("utf-8")
         self._send_json(200, body)
 
     def _handle_update(self):

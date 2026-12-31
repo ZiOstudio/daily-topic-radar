@@ -316,9 +316,19 @@ def render_html(docs, weekly):
                     tags.append(f'<span class="pill heat{gold_cls}">{esc(it["heat"])}</span>')
                 if it.get("tag"):
                     tags.append(f'<span class="pill tag{gold_cls}">{esc(it["tag"])}</span>')
+                if it.get("source"):
+                    tags.append(f'<span class="pill tag{gold_cls}">来源：{esc(it["source"])}</span>')
+                if it.get("outputs"):
+                    out_txt = " / ".join(it["outputs"]) if isinstance(it.get("outputs"), list) else str(it["outputs"])
+                    tags.append(f'<span class="pill tag{gold_cls}">可产出：{esc(out_txt)}</span>')
                 if it.get("new"):
                     tags.append('<span class="pill new">新上榜</span>')
-                angle = f'<div class="angle">可写切口：{esc(it["angle"])}</div>' if it.get("angle") else ""
+                if it.get("angle"):
+                    # 爆款选题卡的 angle 本身已写“原视频：…可写切口：…”，不再加前缀，避免重复
+                    angle_label = "" if sid == "viral" else "可写切口："
+                    angle = f'<div class="angle">{angle_label}{esc(it["angle"])}</div>'
+                else:
+                    angle = ""
                 adopt_html = ""
                 if sid in ADOPT_SECTIONS and not it.get("placeholder"):
                     akey = hashlib.sha1((sid + "|" + (it.get("title") or "")).encode("utf-8")).hexdigest()[:16]

@@ -99,12 +99,46 @@
     "Claude Code tutorial",
     "AI presentation slides",
     "AI for students",
-    "AI video generation tutorial"
+    "AI video generation tutorial",
+    "AI productivity tools",
+    "AI agents tutorial",
+    "ChatGPT tutorial for beginners",
+    "AI for teachers",
+    "AI 工具 教程",
+    "AI 副业",
+    "AI 办公 效率",
+    "Claude Code 教程",
+    "AI 提效",
+    "DeepSeek 教程"
   ],
   "viral_min_views": 100000,
   "viral_channel_multiple": 5,
   "viral_min_age_days": 3,
   "viral_max_age_days": 180,
-  "viral_per_query": 10,
-  "viral_candidates_out": 12
+  "viral_per_query": 15,
+  "viral_candidates_out": 30,
+  "viral_article_queries": [
+    "Claude Code",
+    "AI workflow",
+    "AI agent",
+    "ChatGPT tutorial",
+    "AI side hustle",
+    "AI 工具",
+    "AI 副业",
+    "AI 教程"
+  ],
+  "viral_article_per_query": 12,
+  "viral_article_window_days": 180,
+  "viral_article_min_likes": 100,
+  "viral_article_max_check": 40,
+  "viral_zhihu_keywords": [
+    "AI工具推荐",
+    "AI副业",
+    "AI做PPT",
+    "Claude Code",
+    "AI写作",
+    "DeepSeek怎么用"
+  ],
+  "viral_zhihu_min_votes": 100,
+  "pool_path": ""
 }

@@ -908,7 +908,8 @@ def main():
                 if not str(x.get("title") or "").strip():
                     continue
                 vitems.append({"title": x["title"], "link": x.get("link", ""), "heat": x.get("heat", ""),
-                               "angle": x.get("angle", ""), "tag": x.get("tag") or "爆款选题"})
+                               "angle": x.get("angle", ""), "tag": x.get("tag") or "爆款选题",
+                               "source": x.get("source", ""), "outputs": x.get("outputs") or []})
             if vitems:
                 viral_section = {"id": "viral", "title": "爆款选题",
                                  "note": vdoc.get("note") or "跨平台已验证的爆款选题（YouTube 上已经爆过、中文圈还没人写透的题）。只列题和依据，不替你选。",

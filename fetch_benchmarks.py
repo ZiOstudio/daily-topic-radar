@@ -39,13 +39,12 @@ function siteRe(platform) {
   return /./;
 }
 async function openFor(platform) {
-  const spaces = await listTaskSpaces();
-  const re = siteRe(platform);
-  const byTabs = spaces.find((s) => (s.recentTabTitles || []).some((t) => re.test(t)));
-  const entry = byTabs || spaces.find((s) => s.id === CFG.spaceId) || spaces.find((s) => s.profileName === CFG.profileHint);
-  if (!entry) throw new Error("未找到 ego 空间");
-  currentTask = entry.ownership === "user" ? await claimTaskSpace(entry.id) : await useTaskSpace(entry.id);
-  currentPage = await currentTask.newPage();
+  // 不碰用户正在用的空间：在指定的浏览器配置里另开一个后台专属空间跑完就关
+  const ps = await profiles();
+  const prof = ps.find((p) => p.name === CFG.profileHint) || ps.find((p) => p.isDefault) || ps[0];
+  if (!prof) throw new Error("找不到可用的 ego 浏览器配置");
+  currentTask = await createTaskSpace("radar-bench-" + Date.now(), { profileId: prof.id });
+  currentPage = currentTask.page("p1");
 }
 async function closeCurrent() {
   try { if (currentPage) await currentPage.close(); } catch (e) {}

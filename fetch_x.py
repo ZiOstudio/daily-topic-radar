@@ -59,12 +59,12 @@ const result = { ok: false, accounts: [], errors: [] };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let task = null, page = null;
 try {
-  const spaces = await listTaskSpaces();
-  const xs = spaces.filter((s) => s.profileName === "X");
-  const entry = xs.find((s) => (s.recentTabTitles || []).some((t) => /x\.com|推特|X/i.test(t))) || spaces.find((s) => (s.recentTabTitles || []).some((t) => /x\.com/i.test(t)));
-  if (!entry) throw new Error("找不到已登录 X 的 ego 空间（profile X）");
-  task = entry.ownership === "user" ? await claimTaskSpace(entry.id) : await useTaskSpace(entry.id);
-  page = await task.newPage();
+  // 不碰用户正在用的空间：在指定的浏览器配置里另开一个后台专属空间跑完就关
+  const ps = await profiles();
+  const prof = ps.find((p) => p.name === CFG.profileHint) || ps.find((p) => p.isDefault) || ps[0];
+  if (!prof) throw new Error("找不到可用的 ego 浏览器配置");
+  task = await createTaskSpace("radar-x-elite-" + Date.now(), { profileId: prof.id });
+  page = task.page("p1");
   for (const handle of CFG.handles) {
     const rec = { handle, ok: false, items: [], error: "" };
     try {
@@ -112,7 +112,8 @@ def fetch_elite_via_ego(snap):
     if not ELITE_HANDLES or not ELITE_VIA_EGO:
         return [], "disabled"
     out_json = snap / "_x_elite_raw.json"
-    cfg = {"handles": ELITE_HANDLES, "outPath": str(out_json).replace("\\", "/")}
+    cfg = {"handles": ELITE_HANDLES, "outPath": str(out_json).replace("\\", "/"),
+           "profileHint": str(CFG.get("x_profile_hint") or "X")}
     js_path = snap / "_x_elite_run.mjs"
     js_path.write_text(ELITE_NODE_TEMPLATE.replace("__CFG__", json.dumps(cfg, ensure_ascii=False)), encoding="utf-8")
     try:

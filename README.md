@@ -25,7 +25,7 @@
 
 ## 它有什么
 
-- **爆款选题（置顶 · 金色标识）**：跨平台已验证的爆款选题——YouTube 上已经爆过（播放 ≥10 万且 ≥频道平时 5 倍、发布 3～180 天）的题，由 Bot 读标题/简介写成中文选题卡：中文可写题目、原视频数据（播放/频道中位/倍数/发布时间/时长/频道）、可写切口与增量建议、P0/P1 推荐级别。它是页面第一个板块、默认选中，每条也能点“已采纳”。数据源脚本 `fetch_viral_topics.py`（yt-dlp 搜 YouTube + 频道页算平时中位数），卡片文件是数据目录的 `爆款选题-YYYY-MM-DD.json`。
+- **爆款选题（置顶 · 金色标识）**：跨平台已验证的爆款选题——**YouTube 上已经爆过的视频**（播放 ≥10 万且 ≥频道平时 5 倍、发布 3～180 天，中英双语搜索）＋ **X 上高赞长文**（近 180 天、点赞 ≥100、正文 ≥400 字）＋ **知乎高赞回答/文章**（关键词搜索、赞同 ≥100，经本机 EGO 浏览器在 EDGE 配置的后台新空间读搜索页、不占用你正在用的空间，免费；只当补充源），由 Bot 读标题/简介/节选写成中文选题卡：中文可写题目、原视频/原文数据、来源（视频/长文/知乎回答 + 中英文）、可产出（公众号长稿 / 短视频 / 短文）、可写切口与增量建议、P0/P1 推荐级别。它是页面第一个板块、默认选中，每条也能点“已采纳”；配了 `pool_path` 时，点“已采纳”会自动按《选题池.md》标准格式追加一条候选，取消采纳就撤回。数据源脚本 `fetch_viral_topics.py`（YouTube）、`fetch_viral_articles.py`（X 长文，muse-xkit 搜索 + FxEmbed 读全文，免费）与 `fetch_viral_zhihu.py`（知乎高赞，EGO 浏览器在 EDGE 配置的后台新空间，不占用正在用的空间），卡片文件是数据目录的 `爆款选题-YYYY-MM-DD.json`。
 - **一份完整清单（页面顺序）**：**小白在看** → **小白在问**（百度/B站/抖音搜索下拉词）→ **X/推特精选** → 小红书 / 知乎 · 小白在问 → 知乎 Top10 → **AI/科技热题 + B站 AI 热搜词（AI视频）** 相邻 → **B站热门视频 + B站评论提问** 相邻；分板块列出来，不截断、不替你砍成一条。页面筛选按钮和周榜分类也按这个顺序排。
 - **小白在问**：52 个固定场景种子词（入门 / 办公 / 图片视频 / 副业变现 / 学业 / 求职 / 编程 Agent / 11 个工具名）+ **每天自动从高分下拉词里新增最多 5 个新种子**（存量上限 30），去查百度 / B站 / 抖音的搜索下拉框；今天 57 个种子拿到 1,635 条原始词、合并去重 1,195 条，按“出现平台数 + 跨种子词数 + 下拉排名”取前 25 条——从“大家正在问什么”反推视频选题。
 - **小红书 · 小白在问**（可选，需本机 ego 浏览器登录小红书并开启 `xhs_enabled`）：用 6 个 AI 关键词在小红书搜索，按真人点击步进去点开 12 篇笔记、读 142 条评论，筛出 24 条真实提问（例：“国内怎么注册”“水印怎么去掉”“生成的 PPT 插图可控吗”），加 4 条问题式帖子标题和 69 个“大家都在搜”。走本机登录态、不直连深链、遇验证即停。
@@ -245,9 +245,13 @@ git -c http.proxy=http://127.0.0.1:7897 -c https.proxy=http://127.0.0.1:7897 clo
 | `x_elite_via_ego` | 默认 `true`：有 ego-browser 且已登录 X 时，先用 EGO 读大佬主页最近推文；失败自动回退 muse-xkit `from:` 搜索 |
 | `x_block_handles` | 可选：X 黑名单账号数组（不写 @、不分大小写），这些账号的推文一律不进 X / 推特精选 |
 | `benchmark_per_account` / `benchmark_max_age_days` | 对标池：每个账号最多显示几条（默认 6）、只看最近几天（默认 0 不限；目前只有 B站有发布日期会过滤） |
-| `viral_queries` | 可选：爆款选题的 YouTube 搜索词（默认 AI tools for work / AI workflow automation / AI side hustle / ChatGPT for Excel / Claude Code tutorial / AI presentation slides / AI for students / AI video generation tutorial） |
+| `viral_queries` | 可选：爆款选题的 YouTube 搜索词，默认中英双语 18 个（12 个英文 + 6 个中文：AI 工具 教程 / AI 副业 / AI 办公 效率 / Claude Code 教程 / AI 提效 / DeepSeek 教程）；中英文频道都会进，卡片上标频道语种 |
 | `viral_min_views` / `viral_channel_multiple` / `viral_min_age_days` / `viral_max_age_days` | 爆款选题三条门槛：播放下限（默认 10万）、≥频道平时倍数（默认 5 倍，频道平时 = 该频道最近 30 条视频播放中位数）、发布时间范围（默认 3～180 天） |
-| `viral_per_query` / `viral_candidates_out` | 每个搜索词取前几条（默认 10）、最终留几条（默认 12） |
+| `viral_per_query` / `viral_candidates_out` | 每个搜索词取前几条（默认 15）、最终留几条（默认 30） |
+| `viral_article_queries` / `viral_article_per_query` | 爆款选题的 X 长文搜索词（默认 8 个中英词）、每个词取几条（默认 12） |
+| `viral_article_window_days` / `viral_article_min_likes` / `viral_article_max_check` | X 长文门槛：近多少天（默认 180）、点赞下限（默认 100）、最多核对多少条候选（默认 40） |
+| `viral_zhihu_keywords` / `viral_zhihu_min_votes` | 知乎高赞：搜索词（默认 6 个中英混合词）、赞同下限（默认 100）；需要本机 EGO 浏览器 EDGE 空间已登录知乎，失败只降级 |
+| `pool_path` | 可选：《选题池.md》的完整路径；配了以后在爆款选题点“已采纳”会自动追加一条标准格式候选，取消采纳撤回。留空 = 不写 |
 | `question_seeds` | 可选：替换“小白在问”的 52 个固定种子词（入门 / 办公 / 图片视频 / 变现 / 学业 / 编程 Agent / 工具名）；每天自动新增的新种子另存在 `data/question-auto-seeds.json`，最多 30 个 |
 | `xhs_enabled` / `xhs_keywords` / `xhs_notes_per_keyword` / `xhs_max_comments` | 可选：开启小红书评论提取（默认 `false`）。需要本机已装 ego-browser 并在对应空间登录小红书；关键词默认 6 个、每个关键词点开 2 篇笔记、每篇取前 15 条评论 |
 | `xhs_space_id` / `xhs_profile_hint` | 可选：小红书登录所在的 ego 空间 id（本机是 2）或 profile 名（默认 `EDGE`） |

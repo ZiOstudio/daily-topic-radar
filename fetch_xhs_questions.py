@@ -27,13 +27,12 @@ const result = { ok: false, blocked: false, keywords: [], notes: [], related: {}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let task, page;
 try {
-  const spaces = await listTaskSpaces();
-  const siteRe = new RegExp(CFG.sitePattern, "i");
-  const byTabs = spaces.find((s) => (s.recentTabTitles || []).some((t) => siteRe.test(t)));
-  const entry = byTabs || spaces.find((s) => s.id === CFG.spaceId) || spaces.find((s) => s.profileName === CFG.profileHint);
-  if (!entry) throw new Error("未找到 ego 空间 id=" + CFG.spaceId);
-  task = entry.ownership === "user" ? await claimTaskSpace(entry.id) : await useTaskSpace(entry.id);
-  page = await task.newPage();
+  // 不碰用户正在用的空间：在指定的浏览器配置里另开一个后台专属空间跑完就关
+  const ps = await profiles();
+  const prof = ps.find((p) => p.name === CFG.profileHint) || ps.find((p) => p.isDefault) || ps[0];
+  if (!prof) throw new Error("找不到可用的 ego 浏览器配置");
+  task = await createTaskSpace("radar-xhs-q-" + Date.now(), { profileId: prof.id });
+  page = task.page("p1");
   for (const kw of CFG.keywords) {
     const searchUrl = "https://www.xiaohongshu.com/search_result/?keyword=" + encodeURIComponent(kw) + "&source=web_explore_feed&type=51";
     try {

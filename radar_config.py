@@ -43,6 +43,8 @@ DEFAULTS = {
     "x_block_handles": [],
     # 有 ego-browser 且 X 空间已登录时，优先用 EGO 读大佬主页最近推文；没有就回退 muse-xkit from: 搜索
     "x_elite_via_ego": True,
+    # EGO 浏览器里已登录 X 的配置名（在后台另开专属空间时用，不占用用户正在看的空间）
+    "x_profile_hint": "X",
     # 可选：小红书“小白在问”（需要本机 ego 浏览器已登录小红书；依赖 ego-browser CLI）
     "xhs_enabled": False,
     "xhs_keywords": [],
@@ -70,15 +72,29 @@ DEFAULTS = {
     # 对标池展示：每个账号最多显示几条、只看最近几天（0 = 不限；只对有发布日期的平台生效，目前是 B站）
     "benchmark_per_account": 6,
     "benchmark_max_age_days": 0,
-    # 爆款选题（跨平台验证）：YouTube 搜索词 + 三条筛选（播放≥10万、≥频道平时 5 倍、发布 3~180 天）
+    # 爆款选题（跨平台验证）：YouTube 搜索词（英文 + 中文双语源）+ 三条筛选（播放≥10万、≥频道平时 5 倍、发布 3~180 天）
     "viral_queries": ["AI tools for work", "AI workflow automation", "AI side hustle", "ChatGPT for Excel",
-                      "Claude Code tutorial", "AI presentation slides", "AI for students", "AI video generation tutorial"],
+                      "Claude Code tutorial", "AI presentation slides", "AI for students", "AI video generation tutorial",
+                      "AI productivity tools", "AI agents tutorial", "ChatGPT tutorial for beginners", "AI for teachers",
+                      "AI 工具 教程", "AI 副业", "AI 办公 效率", "Claude Code 教程", "AI 提效", "DeepSeek 教程"],
     "viral_min_views": 100000,
     "viral_channel_multiple": 5,
     "viral_min_age_days": 3,
     "viral_max_age_days": 180,
-    "viral_per_query": 10,
-    "viral_candidates_out": 12,
+    "viral_per_query": 15,
+    "viral_candidates_out": 30,
+    # 爆款选题 · 文章源（X 长文，免费：muse-xkit 搜索 + FxEmbed 读 article）：近 N 天、点赞 ≥ min_likes 的 X 长文
+    "viral_article_queries": ["Claude Code", "AI workflow", "AI agent", "ChatGPT tutorial", "AI side hustle",
+                              "AI 工具", "AI 副业", "AI 教程"],
+    "viral_article_per_query": 12,
+    "viral_article_window_days": 180,
+    "viral_article_min_likes": 100,
+    "viral_article_max_check": 40,
+    # 爆款选题 · 知乎高赞源（EGO 浏览器 EDGE 空间已登录知乎）：关键词 + 赞同下限
+    "viral_zhihu_keywords": ["AI工具推荐", "AI副业", "AI做PPT", "Claude Code", "AI写作", "DeepSeek怎么用"],
+    "viral_zhihu_min_votes": 100,
+    # 选题池.md 路径（可选）：在页面点“已采纳”（爆款选题）时，自动按选题池标准格式追加一条候选；取消采纳则撤回。留空 = 不写
+    "pool_path": "",
 }
 
 
