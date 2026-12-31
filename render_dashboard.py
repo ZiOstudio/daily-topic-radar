@@ -21,9 +21,9 @@ BASE = Path(CFG["data_dir"])
 MIRROR_DIR = (CFG.get("mirror_dir") or "").strip()
 CAT = {"ai": "AI/科技", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu_questions": "知乎提问",
        "bili_comments": "B站评论", "xiaobai_watch": "小白在看", "benchmarks": "对标池", "zhihu": "知乎", "bilibili": "B站热门",
-       "ai_video": "AI视频", "x": "X/推特", "x_zh": "X/推特", "x_en": "X/推特"}
+       "ai_video": "AI视频", "x": "X/推特", "x_zh": "X/推特", "x_en": "X/推特", "viral": "爆款选题"}
 # 哪些板块的选题带“已采纳”按钮（小白在看/小白在问 + 可选对标池）
-ADOPT_SECTIONS = {"questions", "xhs_questions", "zhihu_questions", "bili_comments", "xiaobai_watch", "benchmarks"}
+ADOPT_SECTIONS = {"questions", "xhs_questions", "zhihu_questions", "bili_comments", "xiaobai_watch", "benchmarks", "viral"}
 # 按钮图标（内联 SVG，用 currentColor 跟着文字变色）
 ICON_CHECK = ('<svg viewBox="0 0 16 16" aria-hidden="true">'
               '<circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.4"/>'
@@ -311,10 +311,11 @@ def render_html(docs, weekly):
                 link = esc(it.get("link", ""))
                 title_html = f'<a href="{link}" target="_blank" rel="noopener">{title}</a>' if link else title
                 tags = []
+                gold_cls = " gold" if sid == "viral" else ""
                 if it.get("heat"):
-                    tags.append(f'<span class="pill heat">{esc(it["heat"])}</span>')
+                    tags.append(f'<span class="pill heat{gold_cls}">{esc(it["heat"])}</span>')
                 if it.get("tag"):
-                    tags.append(f'<span class="pill tag">{esc(it["tag"])}</span>')
+                    tags.append(f'<span class="pill tag{gold_cls}">{esc(it["tag"])}</span>')
                 if it.get("new"):
                     tags.append('<span class="pill new">新上榜</span>')
                 angle = f'<div class="angle">可写切口：{esc(it["angle"])}</div>' if it.get("angle") else ""
@@ -334,7 +335,13 @@ def render_html(docs, weekly):
                     f'<div class="meta">{"".join(tags)}</div>{angle}</div></li>'
                 )
             note = f'<p class="sec-note">{esc(sec["note"])}</p>' if sec.get("note") else ""
-            secs.append(f'<section class="block" data-section="{esc(sec.get("id", ""))}"><h2>{esc(sec.get("title", ""))}</h2>{note}<ol class="items">{"".join(items)}</ol></section>')
+            if sid == "viral":
+                secs.append(
+                    f'<section class="block gold" data-section="viral">'
+                    f'<h2><span class="gold-title">{esc(sec.get("title", ""))}</span><span class="gold-badge">★ 跨平台验证</span></h2>'
+                    f'{note}<ol class="items">{"".join(items)}</ol></section>')
+            else:
+                secs.append(f'<section class="block" data-section="{esc(sec.get("id", ""))}"><h2>{esc(sec.get("title", ""))}</h2>{note}<ol class="items">{"".join(items)}</ol></section>')
         diff = d.get("diff") or {}
         diff_html = ""
         if diff:
@@ -360,7 +367,7 @@ def render_html(docs, weekly):
             if c not in cats:
                 cats.append(c)
     # 周榜分类顺序与每日板块顺序一致：小白在看/在问 → 知乎 → AI 科技 + AI视频 → B站 → X
-    cat_pref = ["小白在看", "对标池", "小白在问", "X/推特", "小红书提问", "知乎提问", "知乎", "AI/科技", "AI视频", "B站热门", "B站评论"]
+    cat_pref = ["爆款选题", "小白在看", "对标池", "小白在问", "X/推特", "小红书提问", "知乎提问", "知乎", "AI/科技", "AI视频", "B站热门", "B站评论"]
     cats.sort(key=lambda c: cat_pref.index(c) if c in cat_pref else len(cat_pref))
     # 不再放“全部”总开关：默认选中第一个分类，想看哪个自己点
     chips = "".join(
@@ -388,10 +395,10 @@ def render_html(docs, weekly):
     # 顶部概览卡
     total_daily = counts[latest["date"]]
     ai_count = len((latest.get("sections") or [{}])[0].get("items", []))
-    sec_labels = {"ai": "AI / 科技热题", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu_questions": "知乎提问",
+    sec_labels = {"viral": "★ 爆款选题", "ai": "AI / 科技热题", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu_questions": "知乎提问",
                   "bili_comments": "B站评论提问", "xiaobai_watch": "小白在看", "benchmarks": "对标池", "zhihu": "知乎 Top10", "bilibili": "B站热门",
                   "ai_video": "B站热搜词", "x": "X / 推特", "x_zh": "X · 中文", "x_en": "X · 英文"}
-    sec_short = {"ai": "AI科技", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu_questions": "知乎提问",
+    sec_short = {"viral": "爆款选题", "ai": "AI科技", "questions": "小白在问", "xhs_questions": "小红书提问", "zhihu_questions": "知乎提问",
                  "bili_comments": "B站评论", "xiaobai_watch": "小白在看", "benchmarks": "对标池", "zhihu": "知乎", "bilibili": "B站热门",
                  "ai_video": "B站热搜", "x": "X推特", "x_zh": "X中文", "x_en": "X英文"}
     latest_secs = [s for s in latest.get("sections", []) if s.get("id")]

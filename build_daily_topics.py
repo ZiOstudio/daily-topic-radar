@@ -897,6 +897,26 @@ def main():
     # 板块顺序（2026-12-28 按用户要求重排）：
     # 小白在看 →（可选）对标池 → 小白在问 → X → 小红书/知乎·小白在问 → 知乎 Top10 → AI 科技热题 → B站 AI 热搜词（AI视频）→ B站热门 → B站·小白在问
     sections = []
+    # 爆款选题（跨平台验证）：置顶板块，来自 AI 写好的 爆款选题-<日期>.json（最新一份）
+    viral_section = None
+    try:
+        vfiles = sorted(BASE.glob("爆款选题-*.json"))
+        if vfiles:
+            vdoc = json.loads(vfiles[-1].read_text(encoding="utf-8"))
+            vitems = []
+            for x in vdoc.get("items") or []:
+                if not str(x.get("title") or "").strip():
+                    continue
+                vitems.append({"title": x["title"], "link": x.get("link", ""), "heat": x.get("heat", ""),
+                               "angle": x.get("angle", ""), "tag": x.get("tag") or "爆款选题"})
+            if vitems:
+                viral_section = {"id": "viral", "title": "爆款选题",
+                                 "note": vdoc.get("note") or "跨平台已验证的爆款选题（YouTube 上已经爆过、中文圈还没人写透的题）。只列题和依据，不替你选。",
+                                 "items": vitems}
+    except Exception as e:
+        print("爆款选题读取失败:", e)
+    if viral_section:
+        sections.append(viral_section)
     if watch_section:
         sections.append(watch_section)
     if bench_section:

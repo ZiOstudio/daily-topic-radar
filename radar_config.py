@@ -70,6 +70,15 @@ DEFAULTS = {
     # 对标池展示：每个账号最多显示几条、只看最近几天（0 = 不限；只对有发布日期的平台生效，目前是 B站）
     "benchmark_per_account": 6,
     "benchmark_max_age_days": 0,
+    # 爆款选题（跨平台验证）：YouTube 搜索词 + 三条筛选（播放≥10万、≥频道平时 5 倍、发布 3~180 天）
+    "viral_queries": ["AI tools for work", "AI workflow automation", "AI side hustle", "ChatGPT for Excel",
+                      "Claude Code tutorial", "AI presentation slides", "AI for students", "AI video generation tutorial"],
+    "viral_min_views": 100000,
+    "viral_channel_multiple": 5,
+    "viral_min_age_days": 3,
+    "viral_max_age_days": 180,
+    "viral_per_query": 10,
+    "viral_candidates_out": 12,
 }
 
 

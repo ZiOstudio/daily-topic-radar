@@ -45,3 +45,4 @@
 - 数据源有效期检查在 `source_health.py`；新增来源请同步在这里加检查项与页面自检条。
 - 页面模板在 `dashboard_template.html`，占位符统一用 `__NAME__` 形式，由 `render_dashboard.py` 替换。
 - 当前版本号写在仓库根 `VERSION`（页面右上角显示；发新版时同时改它并打 tag / Release）；`radar_server.py` 的 `/api/update/check` 与 `/api/update` 负责查最新版和一键更新（更新只覆盖脚本目录，不动数据目录与 config）。
+- 爆款选题（置顶 · 金色板块）：数据来自 `fetch_viral_topics.py`（yt-dlp 搜 YouTube → 公开页取播放/发布日期/简介 → 频道页最近 30 条中位数算倍数），原始候选在 `原始快照/<日期>/viral-topics-raw.json`；AI 整理成卡片的文件是数据目录 `爆款选题-YYYY-MM-DD.json`（字段 title/link/heat/angle/tag），`build_daily_topics.py` 自动取最新一份放进板块 `viral`（排第一个、默认选中）。标题/简介未逐帧核实，卡片里要写明“写前看原片核实”。

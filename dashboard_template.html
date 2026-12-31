@@ -159,6 +159,19 @@ ol.items{list-style:none;margin:0;padding:0}.item{display:flex;gap:13px;padding:
 .pill.heat{background:rgba(0,0,0,.06);color:#0b0b0d;border-color:rgba(0,0,0,.06);font-weight:600}
 .pill.tag{background:rgba(0,0,0,.03);color:#5c5c61;border-color:rgba(0,0,0,.05)}
 .pill.new{background:#0b0b0d;color:#fff;border-color:#0b0b0d;font-weight:600}
+/* 爆款选题：金色标识（页面其余保持黑白极简） */
+.block.gold{border-color:rgba(228,191,85,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 0 0 .5px rgba(190,150,30,.22),0 12px 34px rgba(190,150,30,.12)}
+.block.gold h2::before{background:#d4af37;box-shadow:0 0 0 4px rgba(212,175,55,.22),0 0 12px rgba(212,175,55,.7);animation:goldDot 2.4s ease-in-out infinite}
+.block.gold .gold-title{color:#7a5a00}
+@keyframes goldDot{0%,100%{box-shadow:0 0 0 4px rgba(212,175,55,.2),0 0 8px rgba(212,175,55,.5)}50%{box-shadow:0 0 0 5px rgba(212,175,55,.3),0 0 16px rgba(212,175,55,.9)}}
+.gold-badge{display:inline-flex;align-items:center;gap:4px;position:relative;overflow:hidden;font-size:11.5px;font-weight:700;letter-spacing:.05em;padding:3px 10px;border-radius:999px;color:#7a5a00;background:linear-gradient(135deg,#fff8dc,#ffe9a8 50%,#f5d36a);border:1px solid #e0bd55;box-shadow:0 0 10px rgba(212,175,55,.45),inset 0 1px 0 rgba(255,255,255,.85)}
+.gold-badge::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.85) 50%,transparent 70%);transform:translateX(-120%);animation:goldShine 3s ease-in-out infinite}
+@keyframes goldShine{0%,55%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+.pill.heat.gold{background:rgba(212,175,55,.18);color:#6e5000;font-weight:600;border-color:rgba(212,175,55,.35)}
+.pill.tag.gold{background:rgba(212,175,55,.14);color:#7a5a00;border-color:rgba(212,175,55,.4)}
+.chip.dchip[data-sec="viral"]{color:#8a6400;border-color:rgba(212,175,55,.5)}
+.chip.dchip.active[data-sec="viral"]{background:#c9a227;border-color:#b8912a;color:#fff;box-shadow:0 4px 14px rgba(190,155,40,.35)}
+@media (prefers-reduced-motion:reduce){.gold-badge::after{animation:none;display:none}.block.gold h2::before{animation:none}}
 .diff-note{font-size:12.5px;color:var(--muted);margin:-8px 0 12px}
 .diff-note b{color:var(--ink)}
 .dropped{margin:-4px 0 14px;font-size:12.5px;color:var(--muted)}
@@ -267,7 +280,7 @@ let ADOPTED = {};
   const wc = document.querySelector('#weeklyFilters .chip');
   if (wc) activeWeeklyCat = wc.getAttribute('data-cat');
 })();
-const SECTION_LABEL = {"ai":"AI / 科技热题","questions":"小白在问","xhs_questions":"小红书提问","zhihu_questions":"知乎提问","bili_comments":"B站评论","xiaobai_watch":"小白在看","benchmarks":"对标池","zhihu":"知乎 Top10","bilibili":"B站热门","ai_video":"B站热搜词","x":"X / 推特","x_zh":"X / 推特 · 中文","x_en":"X / 推特 · 英文"};
+const SECTION_LABEL = {"viral":"爆款选题","ai":"AI / 科技热题","questions":"小白在问","xhs_questions":"小红书提问","zhihu_questions":"知乎提问","bili_comments":"B站评论","xiaobai_watch":"小白在看","benchmarks":"对标池","zhihu":"知乎 Top10","bilibili":"B站热门","ai_video":"B站热搜词","x":"X / 推特","x_zh":"X / 推特 · 中文","x_en":"X / 推特 · 英文"};
 
 function applyFilters(){
   const q = (document.getElementById('searchBox').value || '').trim().toLowerCase();
@@ -375,8 +388,8 @@ document.getElementById('clearSearch').addEventListener('click', function(){ doc
   if (hash === '#weekly') hashMode = 'weekly';
   if (hash === '#adopted') hashMode = 'adopted';
   activateMode(hashMode || storedMode || defaultMode, false);
-  const hasStored = Array.from(document.querySelectorAll('.date-btn')).some(function(b){ return b.getAttribute('data-date') === storedDate; });
-  activateDate(hasStored ? storedDate : LATEST_DATE, false);
+  // 默认永远打开最新一天（之前记住旧日期会让页面看起来“没更新”，要翻旧日期自己点日期按钮）
+  activateDate(LATEST_DATE, false);
 })();
 
 async function checkUpdate(){
@@ -589,7 +602,7 @@ function adoptPayloadFromBtn(btn){
     title: btn.getAttribute('data-title') || (a ? a.textContent : ''),
     link: a ? a.href : '',
     section: sid,
-    sectionName: h2 ? h2.textContent.trim() : (SECTION_LABEL[sid] || sid),
+    sectionName: SECTION_LABEL[sid] || (h2 ? h2.textContent.trim() : sid),
     heat: meta.slice(0, 200),
     tag: ''
   };

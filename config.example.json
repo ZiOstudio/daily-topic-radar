@@ -90,5 +90,21 @@
   ],
   "x_app_min_likes": 80,
   "x_elite_via_ego": true,
-  "x_block_handles": []
+  "x_block_handles": [],
+  "viral_queries": [
+    "AI tools for work",
+    "AI workflow automation",
+    "AI side hustle",
+    "ChatGPT for Excel",
+    "Claude Code tutorial",
+    "AI presentation slides",
+    "AI for students",
+    "AI video generation tutorial"
+  ],
+  "viral_min_views": 100000,
+  "viral_channel_multiple": 5,
+  "viral_min_age_days": 3,
+  "viral_max_age_days": 180,
+  "viral_per_query": 10,
+  "viral_candidates_out": 12
 }
