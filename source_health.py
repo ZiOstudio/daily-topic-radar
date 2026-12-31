@@ -9,7 +9,9 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import re
+import subprocess
 import time
 import urllib.request
 from pathlib import Path
@@ -103,6 +105,33 @@ def check_page():
     except Exception:
         pass
     return False, "本地页面服务没在跑（双击桌面启动器即可打开；不影响清单文件）"
+
+
+def check_schedule():
+    """每天自动更新有没有人触发：Windows 看计划任务 DailyTopicRadar + 数据目录的 run-daily.cmd。
+    只管本机自动更新（不往聊天里发早报）；非 Windows 由用户自己的 cron 负责，这里不判失败。"""
+    if os.name != "nt":
+        return True, "非 Windows：请自己用 cron 每天跑 run_pipeline.py"
+    cmd = BASE / "run-daily.cmd"
+    task_ok = False
+    try:
+        r = subprocess.run(["schtasks", "/Query", "/TN", "DailyTopicRadar"], capture_output=True, text=True, timeout=10)
+        task_ok = r.returncode == 0
+    except Exception:
+        task_ok = False
+    parts = []
+    if cmd.exists():
+        parts.append("run-daily.cmd 存在")
+    else:
+        parts.append("缺 run-daily.cmd")
+    if task_ok:
+        parts.append("计划任务 DailyTopicRadar 存在（每天 08:30 自动跑）")
+    else:
+        parts.append("找不到计划任务 DailyTopicRadar")
+    ok = cmd.exists() and task_ok
+    if not ok:
+        parts.append("每天不会自动更新：重跑 python install.py --update 或跟我说一声重建")
+    return ok, " · ".join(parts)
 
 
 def _channels(day, snap):
@@ -241,6 +270,7 @@ def main():
     add("muse-xkit", "muse-xkit（X 搜帖）", lambda: check_x(day, snap))
     add("fxembed", "FxEmbed（X 单帖接口）", check_fxembed)
     add("page", "本地页面服务", check_page)
+    add("schedule", "本机定时更新（每天 08:30）", check_schedule)
 
     failed = [c["name"] for c in checks if not c["ok"]]
     doc = {

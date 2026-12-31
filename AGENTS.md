@@ -24,7 +24,7 @@
    - 只想先装不跑：加 `--no-run`。不想建桌面图标或计划任务：加 `--no-shortcut` / `--no-schedule`。
 3. 安装器会依次：下载 TrendRadar / intel-radar / muse-xkit → 给 TrendRadar 建 `.venv` 并装依赖（首次 1～3 分钟）→ 写 `config.json` → 把 TrendRadar 调成“只抓本地、不推送、不调模型” → 生成启动脚本 → 建桌面小鲸鱼快捷方式 → 建每天 08:30 计划任务 `DailyTopicRadar` → 首次采集并渲染页面 → 自动打开 `http://127.0.0.1:8765/`。
 4. 验证（必须真的跑一遍）：
-   - 运行 `python source_health.py`（要带安装器的 `RADAR_CONFIG`，或默认配置路径）：应看到所有检查项（默认 7 项：TrendRadar / intel-radar / B站热门榜 / 搜索下拉词 / muse-xkit / FxEmbed / 本地页面服务；若用户自己开了 `xhs_enabled` / `zhihu_enabled` / `bili_comments_enabled` 并在 ego 浏览器登录了对应站点，则每开一项多一项，最多 10 项）`[OK]`；有 `FAIL` 就如实告诉用户是哪一项、什么原因。
+   - 运行 `python source_health.py`（要带安装器的 `RADAR_CONFIG`，或默认配置路径）：应看到所有检查项（默认 8 项：TrendRadar / intel-radar / B站热门榜 / 搜索下拉词 / muse-xkit / FxEmbed / 本地页面服务 / 本机定时更新（Windows 计划任务 DailyTopicRadar + 数据目录 run-daily.cmd）；若用户自己开了 `xhs_enabled` / `zhihu_enabled` / `bili_comments_enabled` 并在 ego 浏览器登录了对应站点，则每开一项多一项，最多 11 项）`[OK]`；有 `FAIL` 就如实告诉用户是哪一项、什么原因。**「本机定时更新」FAIL = 每天 08:30 不会自动跑**（重跑 `install.py --update` 或手动跑 `run-daily.cmd`）；不要拿聊天里的定时早报当成本机自动更新。
    - 小红书 / 知乎提问 / B站评论提取是可选项：需要本机 ego-browser（ego 浏览器）并在对应空间登录对应站点；没登录时保持 `xhs_enabled=false` / `zhihu_enabled=false` / `bili_comments_enabled=false`，不要向用户索要账号密码或 cookie。页面上的“已采纳”只写本机 `data/adopted.json`。
    - 对标池（可选）：只有用户自己配置了 `benchmark_accounts` 或数据目录 `benchmark-accounts.json` 才会出现；没配置时不要主动加账号。配置后自检会多一项“对标池（手动配置的博主主页）”。
    - 浏览器打开 `http://127.0.0.1:8765/` 应能看到当天清单、概览卡、自检条。
