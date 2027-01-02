@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 from radar_config import CFG
+from viral_history import seen_links, normalize_link
 
 DEFAULT_KEYWORDS = ["AI工具推荐", "AI副业", "AI做PPT", "Claude Code", "AI写作", "DeepSeek怎么用"]
 
@@ -161,6 +162,11 @@ def main():
         if kw and kw not in cur["keywords"]:
             cur["keywords"].append(kw)
     items = sorted([v for v in by_url.values() if v["votes"] >= min_votes], key=lambda x: -x["votes"])
+    # 跨周去重：往期卡片出现过的 + 已采纳的链接不再推
+    seen = seen_links(Path(CFG["data_dir"]), day)
+    before = len(items)
+    items = [it for it in items if normalize_link(it.get("url")) not in seen]
+    skipped_repeat = before - len(items)
     doc = {
         "day": day,
         "generated_at": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -171,13 +177,14 @@ def main():
         "thresholds": {"min_votes": min_votes},
         "answers_total": len(by_url),
         "kept": len(items),
+        "skipped_repeat": skipped_repeat,
         "items": items,
         "answers": answers[:300],
         "errors": errs,
         "secs": round(time.time() - started, 1),
     }
     out_json.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"[zhihu-viral] ok={doc['ok']} blocked={blocked} kw={len(done)}/{len(keywords)} answers={len(by_url)} kept={len(items)} secs={doc['secs']}")
+    print(f"[zhihu-viral] ok={doc['ok']} blocked={blocked} kw={len(done)}/{len(keywords)} answers={len(by_url)} kept={len(items)} skipped_repeat={skipped_repeat} secs={doc['secs']}")
     for it in items[:20]:
         print(f"  {it['votes']}赞 | {it['type']} | {it['author']} | {it['title'][:50]} | {it['url']}")
     if errs:

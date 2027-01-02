@@ -17,6 +17,7 @@ from pathlib import Path
 
 from radar_config import CFG
 from fetch_x import xkit_available, xkit_search, fx_status, parse_ts, intval
+from viral_history import seen_links, normalize_link
 
 
 def main():
@@ -132,6 +133,11 @@ def main():
             errors.append(f"解析 {p['id']} 失败: {type(e).__name__}: {str(e)[:80]}")
         time.sleep(0.08)
 
+    # 跨周去重：往期卡片出现过的 + 已采纳的链接不再推
+    seen = seen_links(Path(CFG["data_dir"]), day)
+    before = len(kept)
+    kept = [it for it in kept if normalize_link(it.get("url")) not in seen]
+    skipped_repeat = before - len(kept)
     kept.sort(key=lambda x: (x["likes"], x["views"]), reverse=True)
     outp = snap / "viral-articles-raw.json"
     outp.write_text(json.dumps({
@@ -141,10 +147,11 @@ def main():
         "thresholds": {"min_likes": min_likes, "window_days": window_days},
         "searched": len(all_posts),
         "kept": len(kept),
+        "skipped_repeat": skipped_repeat,
         "errors": errors[:20],
         "items": kept,
     }, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"[viral-articles] 保留 {len(kept)} 篇 -> {outp}")
+    print(f"[viral-articles] 保留 {len(kept)} 篇（往期/已采纳去重跳过 {skipped_repeat} 篇）-> {outp}")
     for it in kept:
         print(f"  {it['likes']}赞 | {it['views']}浏览 | {it['age_days']}天 | @{it['handle']} | {it['article_title'][:60]}")
 

@@ -449,6 +449,23 @@ class Handler(SimpleHTTPRequestHandler):
                 body = b'{"overall":"unknown","failed":[],"checks":[]}'
             self._send_json(200, body)
             return
+        if path == "/api/brief":
+            date = (qs.get("date") or [""])[0].strip()
+            if not re.match(r"^\d{4}-\d{2}-\d{2}$", date):
+                self._send_json(400, b'{"ok":false,"error":"bad date"}')
+                return
+            bdir = str(CFG.get("brief_dir") or "").strip()
+            fp = Path(bdir) / (date + ".md") if bdir else None
+            if fp is not None and fp.exists():
+                try:
+                    md = fp.read_text(encoding="utf-8")
+                except Exception as e:
+                    self._send_json(500, json.dumps({"ok": False, "error": str(e)[:120]}, ensure_ascii=False).encode("utf-8"))
+                    return
+                self._send_json(200, json.dumps({"ok": True, "date": date, "markdown": md}, ensure_ascii=False).encode("utf-8"))
+            else:
+                self._send_json(404, json.dumps({"ok": False, "date": date, "error": "no brief"}, ensure_ascii=False).encode("utf-8"))
+            return
         if path == "/api/adopted":
             with _ADOPT_LOCK:
                 data = load_adopted()

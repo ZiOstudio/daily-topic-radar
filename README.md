@@ -25,7 +25,7 @@
 
 ## 它有什么
 
-- **爆款选题（置顶 · 金色标识）**：跨平台已验证的爆款选题——**YouTube 上已经爆过的视频**（播放 ≥10 万且 ≥频道平时 5 倍、发布 3～180 天，中英双语搜索）＋ **X 上高赞长文**（近 180 天、点赞 ≥100、正文 ≥400 字）＋ **知乎高赞回答/文章**（关键词搜索、赞同 ≥100，经本机 EGO 浏览器在 EDGE 配置的后台新空间读搜索页、不占用你正在用的空间，免费；只当补充源），由 Bot 读标题/简介/节选写成中文选题卡：中文可写题目、原视频/原文数据、来源（视频/长文/知乎回答 + 中英文）、可产出（公众号长稿 / 短视频 / 短文）、可写切口与增量建议、P0/P1 推荐级别。它是页面第一个板块、默认选中，每条也能点“已采纳”；配了 `pool_path` 时，点“已采纳”会自动按《选题池.md》标准格式追加一条候选，取消采纳就撤回。数据源脚本 `fetch_viral_topics.py`（YouTube）、`fetch_viral_articles.py`（X 长文，muse-xkit 搜索 + FxEmbed 读全文，免费）与 `fetch_viral_zhihu.py`（知乎高赞，EGO 浏览器在 EDGE 配置的后台新空间，不占用正在用的空间），卡片文件是数据目录的 `爆款选题-YYYY-MM-DD.json`。
+- **爆款选题（置顶 · 金色标识）**：跨平台已验证的爆款选题——**YouTube 上已经爆过的视频**（播放 ≥10 万且 ≥同期 10 条块中位 2 倍、发布 3～180 天，中英双语搜索）＋ **X 上高赞长文**（近 180 天、点赞 ≥100、正文 ≥400 字）＋ **知乎高赞回答/文章**（关键词搜索、赞同 ≥100，经本机 EGO 浏览器在 EDGE 配置的后台新空间读搜索页、不占用你正在用的空间，免费；只当补充源），由 Bot 读标题/简介/节选写成中文选题卡：中文可写题目、原视频/原文数据、来源（视频/长文/知乎回答 + 中英文）、可产出（公众号长稿 / 短视频 / 短文）、**可抄性（谁都能抄 / 需要独有资产）**、可写切口与增量建议、P0/P1 推荐级别。它是页面第一个板块、默认选中，每条也能点“已采纳”；配了 `pool_path` 时，点“已采纳”会自动按《选题池.md》标准格式追加一条候选，取消采纳就撤回。数据源脚本 `fetch_viral_topics.py`（YouTube）、`fetch_viral_articles.py`（X 长文，muse-xkit 搜索 + FxEmbed 读全文，免费）与 `fetch_viral_zhihu.py`（知乎高赞，EGO 浏览器在 EDGE 配置的后台新空间，不占用正在用的空间），卡片文件是数据目录的 `爆款选题-YYYY-MM-DD.json`。往期 `爆款选题-*.json` 里出现过的链接与已采纳（`adopted.json`，section=viral）的链接由 `viral_history.py` 自动去重，不再跨周重复推；`pool_status.py` 统计《选题池.md》的 候选/已定/已发，每周一任务末尾会报数并在已定 <6 时提醒补池。
 - **一份完整清单（页面顺序）**：**小白在看** → **小白在问**（百度/B站/抖音搜索下拉词）→ **X/推特精选** → 小红书 / 知乎 · 小白在问 → 知乎 Top10 → **AI/科技热题 + B站 AI 热搜词（AI视频）** 相邻 → **B站热门视频 + B站评论提问** 相邻；分板块列出来，不截断、不替你砍成一条。页面筛选按钮和周榜分类也按这个顺序排。
 - **小白在问**：52 个固定场景种子词（入门 / 办公 / 图片视频 / 副业变现 / 学业 / 求职 / 编程 Agent / 11 个工具名）+ **每天自动从高分下拉词里新增最多 5 个新种子**（存量上限 30），去查百度 / B站 / 抖音的搜索下拉框；今天 57 个种子拿到 1,635 条原始词、合并去重 1,195 条，按“出现平台数 + 跨种子词数 + 下拉排名”取前 25 条——从“大家正在问什么”反推视频选题。
 - **小红书 · 小白在问**（可选，需本机 ego 浏览器登录小红书并开启 `xhs_enabled`）：用 6 个 AI 关键词在小红书搜索，按真人点击步进去点开 12 篇笔记、读 142 条评论，筛出 24 条真实提问（例：“国内怎么注册”“水印怎么去掉”“生成的 PPT 插图可控吗”），加 4 条问题式帖子标题和 69 个“大家都在搜”。走本机登录态、不直连深链、遇验证即停。
@@ -228,6 +228,17 @@ git -c http.proxy=http://127.0.0.1:7897 -c https.proxy=http://127.0.0.1:7897 clo
 - 条数 / 时间窗可配：`benchmark_per_account`（默认 6，1～20）每个账号最多显示几条；`benchmark_max_age_days`（默认 0 = 不限）只看最近 N 天——目前 B站主页能看到发布日期，知乎 / 小红书列表页没有日期，这两家按主页最近作品收。
 - 数据目录的 `benchmark-accounts.json` 优先于 config；删掉文件/清空数组即可关闭。
 
+## 爆款选题（置顶金色板块）实现细节
+
+- **视频源** `fetch_viral_topics.py`：yt-dlp 搜 YouTube → 公开页取播放 / 发布日期 / 简介 → 频道页最近约 30 条按发布顺序**每 10 条划一块**，各算同期块中位数；候选的视频播放 ÷ 自己同期块中位数 = 倍数（默认 ≥2 倍才是异常爆款，不再跟整个频道 30 条的平均水准比，避免老视频靠时间滚出来的播放充数；找不到同块时按发布时间找最近的块，raw 里记 `time_block_index` / `time_block_n` / `baseline_method`，整体中位留在 `channel_median_all`）；中英双语搜索词；原始候选在 `原始快照/<日期>/viral-topics-raw.json`。
+- **X 长文源** `fetch_viral_articles.py`：muse-xkit 搜 X → FxEmbed 读 article 全文 / 点赞 / 浏览（免费）；原始候选在 `原始快照/<日期>/viral-articles-raw.json`。
+- **知乎高赞源** `fetch_viral_zhihu.py`：EGO 浏览器 EDGE 空间已登录知乎 → 搜索页读回答 / 文章的标题、作者、赞同、摘要、链接；原始候选在 `原始快照/<日期>/viral-zhihu-raw.json`。知乎只作补充（最多 2 条、排最后）。
+- **卡片文件**：AI 整理成数据目录 `爆款选题-YYYY-MM-DD.json`（字段 title/link/heat/angle/tag/source/outputs/copy_type）；`build_daily_topics.py` 自动取最新一份放进板块 `viral`（排第一个、默认选中），页面卡片显示“来源：视频/长文/知乎回答 + 中英文”“可产出：公众号长稿 / 短视频 / 短文”与“复制性：谁都能抄 / 需要独有资产”。`copy_type` 的判断依据：爆是靠任何同行都能复制的标题/封面/切口→谁都能抄；靠作者独有的脸、名气、资金、实战经历或圈内资源→需要独有资产；拿不准一律写需要独有资产。
+- **已采纳联动**：配了 `pool_path` 时，`radar_server.py` 的 `/api/adopted` 在爆款选题被点“已采纳”后自动按《选题池.md》标准格式追加候选（带 `<!-- radar-adopt:<key> -->` 标记），取消采纳撤回。
+- **跨周去重**：三个抓取脚本出候选前用 `viral_history.seen_links(BASE, day)` 去掉往期 `爆款选题-*.json`（文件名日期早于 day）与 `adopted.json`（section=viral）里出现过的链接，raw 里记 `skipped_repeat`。
+- **选题池提醒**：`pool_status.py` 统计《选题池.md》的 候选 / 已定 / 已发（`need_refill` = 已定 < 6），每周一任务末尾报数并提醒补池。
+- **注意**：标题 / 简介 / 节选未逐段核实，卡片里要写明“写前看原片 / 原文核实”。
+
 ## 配置（config.json）
 
 安装器写在 `~/daily-topic-radar/config.json`（项目里示例见 [config.example.json](config.example.json)），也可以用环境变量 `RADAR_CONFIG` 指定别的配置文件：
@@ -246,12 +257,13 @@ git -c http.proxy=http://127.0.0.1:7897 -c https.proxy=http://127.0.0.1:7897 clo
 | `x_block_handles` | 可选：X 黑名单账号数组（不写 @、不分大小写），这些账号的推文一律不进 X / 推特精选 |
 | `benchmark_per_account` / `benchmark_max_age_days` | 对标池：每个账号最多显示几条（默认 6）、只看最近几天（默认 0 不限；目前只有 B站有发布日期会过滤） |
 | `viral_queries` | 可选：爆款选题的 YouTube 搜索词，默认中英双语 18 个（12 个英文 + 6 个中文：AI 工具 教程 / AI 副业 / AI 办公 效率 / Claude Code 教程 / AI 提效 / DeepSeek 教程）；中英文频道都会进，卡片上标频道语种 |
-| `viral_min_views` / `viral_channel_multiple` / `viral_min_age_days` / `viral_max_age_days` | 爆款选题三条门槛：播放下限（默认 10万）、≥频道平时倍数（默认 5 倍，频道平时 = 该频道最近 30 条视频播放中位数）、发布时间范围（默认 3～180 天） |
+| `viral_min_views` / `viral_channel_multiple` / `viral_min_age_days` / `viral_max_age_days` | 爆款选题三条门槛：播放下限（默认 10万）、≥同期块中位倍数（默认 2 倍；同期块 = 频道最近视频按发布顺序每 10 条一块，每块各算自己的中位数；候选不在近期列表时按发布时间找最近的块）、发布时间范围（默认 3～180 天） |
 | `viral_per_query` / `viral_candidates_out` | 每个搜索词取前几条（默认 15）、最终留几条（默认 30） |
 | `viral_article_queries` / `viral_article_per_query` | 爆款选题的 X 长文搜索词（默认 8 个中英词）、每个词取几条（默认 12） |
 | `viral_article_window_days` / `viral_article_min_likes` / `viral_article_max_check` | X 长文门槛：近多少天（默认 180）、点赞下限（默认 100）、最多核对多少条候选（默认 40） |
 | `viral_zhihu_keywords` / `viral_zhihu_min_votes` | 知乎高赞：搜索词（默认 6 个中英混合词）、赞同下限（默认 100）；需要本机 EGO 浏览器 EDGE 空间已登录知乎，失败只降级 |
 | `pool_path` | 可选：《选题池.md》的完整路径；配了以后在爆款选题点“已采纳”会自动追加一条标准格式候选，取消采纳撤回。留空 = 不写 |
+| `brief_dir` | 可选：每日选题简报目录（里面的 `YYYY-MM-DD.md`）；配了以后雷达页面顶栏出现“今日简报”按钮，点开弹窗按当前日期在线读当天简报（存 Obsidian 工作区也能看，读者不用装 Obsidian）。留空 = 不显示 |
 | `question_seeds` | 可选：替换“小白在问”的 52 个固定种子词（入门 / 办公 / 图片视频 / 变现 / 学业 / 编程 Agent / 工具名）；每天自动新增的新种子另存在 `data/question-auto-seeds.json`，最多 30 个 |
 | `xhs_enabled` / `xhs_keywords` / `xhs_notes_per_keyword` / `xhs_max_comments` | 可选：开启小红书评论提取（默认 `false`）。需要本机已装 ego-browser 并在对应空间登录小红书；关键词默认 6 个、每个关键词点开 2 篇笔记、每篇取前 15 条评论 |
 | `xhs_space_id` / `xhs_profile_hint` | 可选：小红书登录所在的 ego 空间 id（本机是 2）或 profile 名（默认 `EDGE`） |

@@ -45,4 +45,4 @@
 - 数据源有效期检查在 `source_health.py`；新增来源请同步在这里加检查项与页面自检条。
 - 页面模板在 `dashboard_template.html`，占位符统一用 `__NAME__` 形式，由 `render_dashboard.py` 替换。
 - 当前版本号写在仓库根 `VERSION`（页面右上角显示；发新版时同时改它并打 tag / Release）；`radar_server.py` 的 `/api/update/check` 与 `/api/update` 负责查最新版和一键更新（更新只覆盖脚本目录，不动数据目录与 config）。
-- 爆款选题（置顶 · 金色板块）：视频源 `fetch_viral_topics.py`（yt-dlp 搜 YouTube → 公开页取播放/发布日期/简介 → 频道页最近 30 条中位数算倍数，中英双语搜索词），原始候选在 `原始快照/<日期>/viral-topics-raw.json`；文章源 `fetch_viral_articles.py`（muse-xkit 搜 X → FxEmbed 读 article 全文/点赞/浏览，免费），原始候选在 `原始快照/<日期>/viral-articles-raw.json`；知乎高赞源 `fetch_viral_zhihu.py`（EGO 浏览器 EDGE 空间已登录知乎 → 搜索页读回答/文章的标题、作者、赞同、摘要、链接），原始候选在 `原始快照/<日期>/viral-zhihu-raw.json`。AI 整理成卡片的文件是数据目录 `爆款选题-YYYY-MM-DD.json`（字段 title/link/heat/angle/tag/source/outputs），`build_daily_topics.py` 自动取最新一份放进板块 `viral`（排第一个、默认选中），页面卡片显示“来源：视频/长文/知乎回答 + 中英文”与“可产出：公众号长稿 / 短视频 / 短文”。配了 `pool_path` 时，`radar_server.py` 的 `/api/adopted` 在爆款选题被点“已采纳”后自动按《选题池.md》标准格式追加候选（带 `<!-- radar-adopt:<key> -->` 标记），取消采纳撤回。标题/简介/节选未逐段核实，卡片里要写明“写前看原片/原文核实”。
+- 爆款选题（置顶金色板块）的抓取源、卡片字段、已采纳联动、跨周去重与选题池提醒，细节见 `README.md` 的“爆款选题（置顶金色板块）实现细节”一节；改相关脚本前先读那里。

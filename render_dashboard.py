@@ -321,6 +321,8 @@ def render_html(docs, weekly):
                 if it.get("outputs"):
                     out_txt = " / ".join(it["outputs"]) if isinstance(it.get("outputs"), list) else str(it["outputs"])
                     tags.append(f'<span class="pill tag{gold_cls}">可产出：{esc(out_txt)}</span>')
+                if it.get("copy_type"):
+                    tags.append(f'<span class="pill tag{gold_cls}">复制性：{esc(it["copy_type"])}</span>')
                 if it.get("new"):
                     tags.append('<span class="pill new">新上榜</span>')
                 if it.get("angle"):
@@ -399,7 +401,7 @@ def render_html(docs, weekly):
     day_word = "近7天已累计 {} 天（{} ～ {}，已采到：{}）".format(
         weekly["days_available"], weekly["range_start"], weekly["range_end"], "、".join(weekly["dates"]) or "无"
     )
-    wnote = f"{day_word}。每天 08:30 自动累积；不足 7 天时只是阶段性榜单，满 7 天后才是完整过去一周。"
+    wnote = f"{day_word}。每天自动累积；不足 7 天时只是阶段性榜单，满 7 天后才是完整过去一周。"
     if not witems:
         witems.append('<li class="item"><div class="body">还没有可汇总的每日清单。</div></li>')
     # 顶部概览卡

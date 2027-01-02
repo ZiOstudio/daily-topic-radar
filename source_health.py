@@ -125,7 +125,7 @@ def check_schedule():
     else:
         parts.append("缺 run-daily.cmd")
     if task_ok:
-        parts.append("计划任务 DailyTopicRadar 存在（每天 08:30 自动跑）")
+        parts.append("计划任务 DailyTopicRadar 存在（每天自动跑）")
     else:
         parts.append("找不到计划任务 DailyTopicRadar")
     ok = cmd.exists() and task_ok
@@ -270,7 +270,7 @@ def main():
     add("muse-xkit", "muse-xkit（X 搜帖）", lambda: check_x(day, snap))
     add("fxembed", "FxEmbed（X 单帖接口）", check_fxembed)
     add("page", "本地页面服务", check_page)
-    add("schedule", "本机定时更新（每天 08:30）", check_schedule)
+    add("schedule", "本机定时更新", check_schedule)
 
     failed = [c["name"] for c in checks if not c["ok"]]
     doc = {

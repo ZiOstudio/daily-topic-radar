@@ -72,13 +72,13 @@ DEFAULTS = {
     # 对标池展示：每个账号最多显示几条、只看最近几天（0 = 不限；只对有发布日期的平台生效，目前是 B站）
     "benchmark_per_account": 6,
     "benchmark_max_age_days": 0,
-    # 爆款选题（跨平台验证）：YouTube 搜索词（英文 + 中文双语源）+ 三条筛选（播放≥10万、≥频道平时 5 倍、发布 3~180 天）
+    # 爆款选题（跨平台验证）：YouTube 搜索词（英文 + 中文双语源）+ 三条筛选（播放≥10万、≥同期10条块中位 2 倍、发布 3~180 天）
     "viral_queries": ["AI tools for work", "AI workflow automation", "AI side hustle", "ChatGPT for Excel",
                       "Claude Code tutorial", "AI presentation slides", "AI for students", "AI video generation tutorial",
                       "AI productivity tools", "AI agents tutorial", "ChatGPT tutorial for beginners", "AI for teachers",
                       "AI 工具 教程", "AI 副业", "AI 办公 效率", "Claude Code 教程", "AI 提效", "DeepSeek 教程"],
     "viral_min_views": 100000,
-    "viral_channel_multiple": 5,
+    "viral_channel_multiple": 2,
     "viral_min_age_days": 3,
     "viral_max_age_days": 180,
     "viral_per_query": 15,
@@ -95,6 +95,8 @@ DEFAULTS = {
     "viral_zhihu_min_votes": 100,
     # 选题池.md 路径（可选）：在页面点“已采纳”（爆款选题）时，自动按选题池标准格式追加一条候选；取消采纳则撤回。留空 = 不写
     "pool_path": "",
+    # 每日选题简报目录（可选）：该目录下的 YYYY-MM-DD.md 会在雷达页面“今日简报”弹窗里按日期显示（如 Obsidian 的 每日选题简报 工作区）。留空 = 不显示简报
+    "brief_dir": "",
 }
 
 

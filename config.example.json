@@ -140,5 +140,6 @@
     "DeepSeek怎么用"
   ],
   "viral_zhihu_min_votes": 100,
-  "pool_path": ""
+  "pool_path": "",
+  "brief_dir": ""
 }
